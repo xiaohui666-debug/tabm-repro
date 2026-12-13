@@ -1,0 +1,123 @@
+{
+  "stage": "E1",
+  "dataset": "california",
+  "data_dir": "third_party/tabm/paper/data/california",
+  "run_dir": "third_party/tabm/paper/exp/debug/0",
+  "all_passed": true,
+  "checks": [
+    {
+      "name": "划分与样本完整性",
+      "passed": true,
+      "sizes": {
+        "train": 13209,
+        "val": 3303,
+        "test": 4128
+      },
+      "expected_sizes": {
+        "train": 13209,
+        "val": 3303,
+        "test": 4128
+      },
+      "n_num_features": 8,
+      "duplicate_rows_across_parts": {
+        "train_test": 0,
+        "train_val": 0,
+        "val_test": 0
+      },
+      "labels": {
+        "train": {
+          "mean": 2.07491,
+          "std": 1.16059,
+          "min": 0.14999,
+          "max": 5.00001
+        },
+        "val": {
+          "mean": 2.062857,
+          "std": 1.141871,
+          "min": 0.14999,
+          "max": 5.00001
+        },
+        "test": {
+          "mean": 2.052795,
+          "std": 1.141908,
+          "min": 0.14999,
+          "max": 5.00001
+        }
+      }
+    },
+    {
+      "name": "原始特征未被预归一化",
+      "passed": true,
+      "train_min": [
+        0.4999,
+        1.0,
+        0.8462,
+        0.3333,
+        3.0,
+        0.75,
+        32.54,
+        -124.35
+      ],
+      "train_max": [
+        15.0001,
+        52.0,
+        59.875,
+        15.3125,
+        35682.0,
+        599.7143,
+        41.95,
+        -114.31
+      ],
+      "note": "取值范围明显超出 [0,1]，说明发布的是原始量纲，预处理在代码中完成"
+    },
+    {
+      "name": "预处理器仅在训练集拟合",
+      "passed": true,
+      "fit_calls": [
+        {
+          "line": 284,
+          "code": "normalizer.fit(X_num_train)"
+        },
+        {
+          "line": 322,
+          "code": ").fit(X_cat['train'])"
+        },
+        {
+          "line": 340,
+          "code": "encoder.fit(X_cat['train'])"
+        }
+      ],
+      "offending": [],
+      "source": "third_party/tabm/paper/lib/data.py"
+    },
+    {
+      "name": "指标口径一致（RMSE 复算）",
+      "passed": true,
+      "tolerance": 1e-05,
+      "note": "score = -RMSE；差异仅来自 float32 预测精度",
+      "parts": {
+        "train": {
+          "recomputed_rmse": 0.51692542,
+          "official_rmse": 0.51692541,
+          "official_score": -0.51692541,
+          "abs_diff": 6.194e-09,
+          "passed": true
+        },
+        "val": {
+          "recomputed_rmse": 0.53685845,
+          "official_rmse": 0.53685843,
+          "official_score": -0.53685843,
+          "abs_diff": 1.767e-08,
+          "passed": true
+        },
+        "test": {
+          "recomputed_rmse": 0.5483698,
+          "official_rmse": 0.54836982,
+          "official_score": -0.54836982,
+          "abs_diff": 1.32e-08,
+          "passed": true
+        }
+      }
+    }
+  ]
+}
