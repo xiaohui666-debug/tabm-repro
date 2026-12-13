@@ -20,8 +20,8 @@
     "path": "third_party/tabm",
     "source_config": "exp/tabm/churn/0-evaluation"
   },
-  "wall_seconds_total": 0.0,
+  "wall_seconds_total": 172.2,
   "wall_seconds": {
-    "0": null
+    "0": 172.1
   }
 }

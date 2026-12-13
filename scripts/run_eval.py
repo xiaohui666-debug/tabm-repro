@@ -150,6 +150,24 @@ def main() -> int:
         print(f"dry-run 完成，配置在 {cfg_dir}")
         return 0
 
+    RAW.mkdir(parents=True, exist_ok=True)
+    out_json = RAW / f"{tag}.json"
+
+    wall = {s: r.get("wall_seconds") for s, r in sorted(reports.items())}
+    total = round(time.time() - started, 1)
+    # --resume 复用已完成的结果时，report.json 里没有 wall_seconds 字段。
+    # 若直接写盘就会把上一次真实记录的耗时覆盖成 null/0（曾经发生过），
+    # 故此处从既有汇总里回填，保证"复用"不会丢失已测数据。
+    if out_json.is_file() and any(v is None for v in wall.values()):
+        previous = json.loads(out_json.read_text(encoding="utf-8"))
+        previous_wall = previous.get("wall_seconds") or {}
+        wall = {
+            s: (v if v is not None else previous_wall.get(str(s)))
+            for s, v in wall.items()
+        }
+        if all(v is not None for v in wall.values()):
+            total = previous.get("wall_seconds_total", total)
+
     summary = summarize_reports(reports)
     summary.update(
         {
@@ -162,12 +180,10 @@ def main() -> int:
                 "path": "third_party/tabm",
                 "source_config": f"exp/{args.model}/{args.dataset}/0-evaluation",
             },
-            "wall_seconds_total": round(time.time() - started, 1),
-            "wall_seconds": {s: r["wall_seconds"] for s, r in sorted(reports.items())},
+            "wall_seconds_total": total,
+            "wall_seconds": wall,
         }
     )
-    RAW.mkdir(parents=True, exist_ok=True)
-    out_json = RAW / f"{tag}.json"
     out_json.write_text(
         json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8"
     )
