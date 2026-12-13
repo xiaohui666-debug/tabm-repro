@@ -1,0 +1,38 @@
+# 差异表（原论文 vs 本复现）
+
+> 对应指导书 9.4。原则：**每条差异都写清"是什么、为什么、对结论有何影响"**，
+> 不静默处理。没有差异的维度也列出并注明"一致"，避免验收时无法判断。
+> 数值证据可追到 `docs/environment.md`、`results/raw/`、`logs/`。
+
+## 一、差异条目
+
+| 编号 | 维度 | 论文 / 官方 | 本复现 | 差异原因 | 对结论的影响 | 证据 |
+|---|---|---|---|---|---|---|
+| D1 | 数据集数量 | 主基准 40+ 个（附录 E Table 18） | **2 个**：`california`（回归）、`churn`（二分类） | CPU-only，单数据集 15 种子即 20 小时量级（见 D5） | 结论普适性受限：只能证明机制在两个异质任务上方向一致，不能声称"全基准复现" | `REPRODUCTION.md` §6 耗时表 |
+| D2 | 基线范围 | DL 基线 10+ 个 + GBDT 3 个（CatBoost/XGBoost/LightGBM） | **MLP（k=1）** 与 **MLP×5 独立深集成** | 上游 `exp/` **只有 DL 实现**，无 GBDT；自实现 GBDT 会引入"非同源调参"，反而不公平 | 能判定"优于同 backbone MLP"与"逼近 5 模型集成"两条主张；**不能独立判定"与 GBDT 竞争"**，该条只能引用论文数值 | `third_party/tabm/paper/exp/` 目录清单 |
+| D3 | torch 版本 | `2.0.1` + CUDA 11.8 | **`2.5.1`+cpu** | 2.0.1 在 Windows 下 `torch.save` 传反斜杠绝对路径报 `Parent directory does not exist`，checkpoint 存不下来（已做对照：换正斜杠即通过，排除中文路径） | 训练轨迹可能微差（随机数生成与算子实现），表现为早停步数不同（见 D9）；模型结构与超参未变 | `docs/environment.md` §六 |
+| D4 | 环境构建方式 | `paper/environment.yaml`（Linux + CUDA 的 conda 全量导出） | pip 安装等价依赖 | 该 yaml 含 `cuda-*`、`ld_impl_linux-64`、`pytorch-cuda`，Windows 无法创建 | 无：numpy/pandas/scipy/sklearn/delu/rtdl_* 版本逐项对齐官方 pin | `docs/environment.md` §二 版本对照表 |
+| D5 | 硬件 | 论文使用 GPU（A100 级） | **CPU-only**（i7-13700H） | 本机无 NVIDIA 独显、无 CUDA | 步速低约 2 个数量级：k=32 约 0.27–0.39 s/步；但早停由**验证集指标**触发，收敛判据不变，不改变方法等价性 | `docs/environment.md` §七 |
+| D6 | 混合精度 | GPU 下 `amp = true` 生效 | **自动关闭** | 上游代码 `amp_enabled` 依赖 `torch.cuda.is_available()`，CPU 下为 False | 数值精度高于论文（fp32 vs 混合精度），梯度舍入不同，**种子级无法逐位复现**，只保证"同流程、同统计结论" | 同上 §六.4 |
+| D7 | 调参协议 | 100 / 50 / 25 trials（按数据集分组） | 复用作者已调好的配置（california：lr=8.72e-4、wd=0.0378、dropout=0.208；churn：lr=7.09e-4、wd=0） | CPU 无法承担 100 trials × 15 种子 | 不检验"调参协议本身"的稳健性；但**剥离了调参差异**，比较的是同一配置下模型结构的效果，对该主张更纯粹 | `configs/e3_tabm_*/seed*.toml` |
+| D8 | 随机种子 | 多数数据集 15 个，报 mean±std（附录 D.2） | **15 个（seed 0–14）**，同口径 | — | **一致**：且与作者公开的 15 份结果逐种子对应，可配对比较 | `results/raw/*.json` |
+| D9 | 早停步数 | churn seed0：best_step 475 | churn seed0：best_step **550** | D3/D5/D6 导致训练轨迹不同 | 分数差 +0.0010（0.8595 vs 0.8585）；参数量 194,112 与官方**完全相同**，说明结构无误、差异只来自训练过程 | `results/raw/tabm__churn.json` |
+| D10 | 数据获取 | HuggingFace 官方 | `hf-mirror.com` 镜像 | 官方域名在测试网络不可达 | **不构成版本差异**：文件 1,034,147,840 字节、SHA-256 与 HF LFS oid 逐字符一致 | `data/README.md` |
+| D11 | 配置改写 | 作者 `0-evaluation/*.toml` | 只改顶格 `seed`（消融时改 `[model].k`），其余逐字节不变 | 让"除种子外与官方一致"可被审计 | **一致**（这是可复现性的核心保证） | `configs/README.md`、`tests/test_experiments.py` |
+| D12 | 指标口径 | california RMSE↓、churn Accuracy↑；上游 score = −RMSE | 同 | — | **一致**：E1 用独立实现复算 RMSE，与官方 `report.json` 最大偏差 1.8e-08 | `results/raw/e1_data_check.json` |
+| D13 | 划分与预处理 | 上游固定划分，`noisy-quantile` 仅在训练集 fit | 同（未改数据代码） | — | **一致**：13,209/3,303/4,128，跨划分重复行 0，3 处 `.fit()` 全部只喂 train | 同上 |
+| D14 | 时间成本报告 | 论文未报告 CPU 端到端时间 | 补充实测（单种子分钟级、15 种子 20 小时级） | CPU 复现的必要补充信息 | 属增量信息，不构成与原论文的冲突 | `docs/environment.md` §七 |
+
+## 二、一句话总结（答辩可用）
+
+> 我们的复现与原论文在**数据、划分、预处理、配置、指标、种子数**六个维度上完全一致，
+> 差异集中在**硬件与运行环境**（CPU 替代 GPU、torch 2.0.1→2.5.1、AMP 自动关闭）和
+> **规模缩减**（2 个数据集、基线改为 MLP 与 MLP×5），
+> 因此我们主张的是"**机制方向与相对排序可复现**"，而不是"绝对数值逐位一致"。
+
+## 三、差异对结论的限制（写进报告"局限"一节）
+
+1. **不能声称全面复现**：2/40+ 数据集，且都是中小规模表格任务。
+2. **不能独立验证与 GBDT 的竞争关系**：无 GBDT 实现，该结论只能引用原文。
+3. **数值不可逐位复现**：无 CUDA，AMP 关闭，torch 版本不同，仅保证"同流程同统计结论"。
+4. **调参协议未复现**：复用作者配置，未重跑 100 trials（`churn` 若补跑需约 4 小时）。

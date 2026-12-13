@@ -48,14 +48,26 @@ RMSE 复算与官方口径对照）全部通过时退出码为 0，结果写入
 
 | 路径 | 内容 |
 |---|---|
-| `src/tabm_repro/` | 复现胶水代码：配置解析、指标独立实现 |
-| `tests/` | 单元测试（合成数据，CI 依赖） |
-| `configs/` | 各阶段实验配置，一个阶段一个 TOML |
-| `scripts/` | `fetch_upstream.py` 取上游代码；图示脚本后续加入 |
+| `src/tabm_repro/` | 复现胶水代码：配置解析、指标独立实现、实验编排纯函数 |
+| `tests/` | 单元测试（合成数据，CI 依赖，21 个用例） |
+| `configs/` | 各阶段正式实验的完整参数，由 `scripts/export_configs.py` 生成，见 `configs/README.md` |
+| `scripts/` | `fetch_upstream.py` 取上游、`e1_data_check.py` 数据核验、`export_configs.py` 导出配置、`run_eval.py` 批量跑种子、`make_figures.py` 出图 |
 | `data/` | **仅**数据说明与校验信息，不含数据本体 |
 | `results/raw/` | 原始指标表与日志（小文本可入库，checkpoint 与预测不入库） |
-| `docs/` | 环境清单、差异表、实验记录 |
-| `third_party/` | 上游代码说明（代码本体按需拉取） |
+| `results/figures/` | 由 `make_figures.py` 生成，不手改 |
+| `docs/` | `environment.md` 环境清单、`differences.md` 差异表、`paper-card.md` 事实卡、`report.md` 报告工作稿 |
+| `third_party/` | 上游代码说明（代码本体按需拉取，含 `UPSTREAM.md`） |
+
+## 文档索引
+
+| 想了解什么 | 看哪里 |
+|---|---|
+| 从零复现一遍（含全部命令与耗时） | `REPRODUCTION.md` |
+| 环境版本、数据哈希、冒烟记录 | `docs/environment.md` |
+| 与论文的 14 条差异及影响 | `docs/differences.md` |
+| 论文事实卡、方法流程图、主张—证据映射 | `docs/paper-card.md` |
+| 报告正文工作稿 | `docs/report.md` |
+| 代码/数据/AI 使用声明 | `DECLARATION.md` |
 
 ## 复现进度
 
@@ -64,10 +76,10 @@ RMSE 复算与官方口径对照）全部通过时退出码为 0，结果写入
 | G1 | 论文选题审批 | 审批表已备，待签字 |
 | G2 | 环境贯通 + 冒烟 | **已完成**：CPU 23.8 s 跑通全链路 |
 | E1 | 数据与指标核验 | **已完成**：划分/泄漏/预处理/口径四项核验通过 |
-| E2 | 基线（MLP / GBDT） | 未开始 |
-| E3 | 主方法 + ≥3 种子 | 未开始 |
-| E4 | 深入分析（k 的敏感性/效率） | 未开始 |
-| E5 | 扩展（可选） | 未开始 |
+| E2 | 基线（MLP / MLP×5 集成） | 配置已入库（`configs/e2_mlp_*`），待跑；MLP×5 依赖 MLP 的预测产物 |
+| E3 | 主方法 + 15 种子 | **进行中**：`churn` seed0 已验证（0.8595 vs 官方 0.8585），`california` 15 种子队列运行中 |
+| E4 | 深入分析（k 的敏感性 / 效率） | 待 E3 完成；脚本已支持 `--k` 直接改消融参数 |
+| E5 | 扩展（可选） | 未启动 |
 
 冒烟基线（`california`，1,281 参数，337 epoch）：
 
