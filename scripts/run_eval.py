@@ -88,7 +88,9 @@ def main() -> int:
 
         text = rewrite_config(src_cfg.read_text(encoding="utf-8"), seed=seed, k=args.k)
         cfg_path = cfg_dir / f"seed{seed}.toml"
-        cfg_path.write_text(text, encoding="utf-8")
+        # 固定 LF：与 configs/ 下入库的配置逐字节一致，也避免 Windows 下
+        # CRLF 让"除种子外与官方一致"的审计产生无意义的行尾差异。
+        cfg_path.write_text(text, encoding="utf-8", newline="\n")
 
         out_dir = run_root / f"seed{seed}"
         rel_cfg = cfg_path.relative_to(PAPER).as_posix()
