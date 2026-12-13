@@ -56,6 +56,11 @@ def main() -> int:
     parser.add_argument("--k", type=int, default=None, help="覆盖 [model] 段的 k")
     parser.add_argument("--tag", default=None, help="结果名，默认 <model>__<dataset>")
     parser.add_argument("--dry-run", action="store_true", help="只生成配置，不训练")
+    parser.add_argument(
+        "--resume",
+        action="store_true",
+        help="已存在 report.json 的种子直接复用，不重跑（长任务中断后续跑用）",
+    )
     args = parser.parse_args()
 
     if not PAPER.is_dir():
@@ -88,6 +93,19 @@ def main() -> int:
         out_dir = run_root / f"seed{seed}"
         rel_cfg = cfg_path.relative_to(PAPER).as_posix()
         rel_out = out_dir.relative_to(PAPER).as_posix()
+
+        # 断点续跑：已完成（有 report.json）的种子直接复用，避免长任务中断后
+        # 从头再来。仅在显式传 --resume 时生效，默认仍会重跑并留档旧结果。
+        if args.resume and (out_dir / "report.json").is_file():
+            report = json.loads((out_dir / "report.json").read_text(encoding="utf-8"))
+            report.setdefault("wall_seconds", None)
+            reports[seed] = report
+            print(
+                f"[SKIP] seed={seed} 已有结果，复用 "
+                f"test score={report['metrics']['test']['score']:.6f}",
+                flush=True,
+            )
+            continue
         # 注意：不传 --force。官方 start() 在 force 时会调用 shutil.rmtree，
         # 而某些沙箱环境会拦截删除操作导致整次运行失败。这里改为自行把
         # 旧的输出目录改名留档，让 start() 走"创建新目录"的正常分支。
