@@ -1,0 +1,21 @@
+# E1：数据与指标核验
+# 目的：复原 california 的划分与预处理、检查泄漏、独立复算 RMSE 与论文口径对照。
+# 本阶段不训练模型，只验证"输入数据与评价代码是否可信"。
+
+name = "e1_data_check"
+dataset = "california"
+seed = 0
+
+[data]
+# 相对仓库根目录；真实数据不提交，按 data/README.md 的说明下载
+upstream_dir = "../tabm/paper/data"
+train_size = 16512
+val_size = 4128
+test_size = 4128
+n_features = 8
+task_type = "regression"
+
+[preprocessing]
+# 从训练集拟合，再施加到 val/test，避免"先全量标准化再划分"的泄漏
+fit_on_train_only = true
+scaler = "quantile"  # 与上游 lib/data.py 的默认口径一致，需在 E1 中核对

@@ -1,0 +1,49 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tabm-repro"
+version = "0.1.0"
+description = "TabM (ICLR 2025) 的课程复现工程：数据核验、基线对照、多种子主实验与差异诊断"
+readme = "README.md"
+requires-python = ">=3.10,<3.13"
+license = { text = "Apache-2.0" }
+authors = [{ name = "Deng" }]
+dependencies = [
+    # 与上游 paper/environment.yaml 对齐：numpy 1.x 与 pandas 2.x 不可越界
+    "numpy>=1.26.4,<2",
+    "pandas>=2.1,<3",
+    "scikit-learn>=1.3,<2",
+    "tomli>=2.0.1; python_version < '3.11'",
+]
+
+[project.optional-dependencies]
+# 训练依赖单独分组：CI 与单元测试不需要 torch，避免拖慢流水线
+train = [
+    # 上游 pin 为 2.0.1，但该版本在 Windows 下无法以反斜杠绝对路径保存 checkpoint，
+    # 故本机固定 2.5.1+cpu；此差异已记入 docs/环境清单.md 与差异表。
+    "torch==2.5.1",
+    "delu==0.0.25",
+    "rtdl_num_embeddings==0.0.11",
+    "rtdl_revisiting_models==0.0.2",
+    "tensorboard>=2.15,<3",
+]
+dev = [
+    "pytest>=8.0",
+    "ruff>=0.6",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 88
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
