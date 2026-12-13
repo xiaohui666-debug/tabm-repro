@@ -1,0 +1,108 @@
+# 环境清单与冒烟记录（G2 闸门）
+
+> 生成日期：2026-12-13　对应指导书阶段二：环境贯通
+
+## 一、运行环境
+
+| 项目 | 实测值 |
+|---|---|
+| 操作系统 | Windows 11 家庭中文版 10.0.22631（64 位） |
+| CPU | 13th Gen Intel Core i7-13700H，14 核 20 线程 |
+| 内存 | 16 GB |
+| GPU | Intel Iris Xe 核显，**无 NVIDIA 独显、无 CUDA** → 全程 CPU 训练 |
+| 磁盘 | 代码与数据均置于非系统盘，预留 500 GB 以上 |
+| 训练线程数 | `torch.get_num_threads()` = 14 |
+
+## 二、软件栈
+
+- Conda 环境：`tabm`（安装位置随机器而异，不写死绝对路径）
+- Python：**3.10.22**（官方 paper 环境为 3.10.12，同一 minor 版本）
+- 深度学习框架：**torch 2.5.1+cpu**（CPU 版）
+- 关键依赖（与官方 `paper/environment.yaml` 对齐的部分）：
+
+| 包 | 本机版本 | 官方 pin | 是否一致 |
+|---|---|---|---|
+| numpy | 1.26.3 | 1.26.3 | ✅ |
+| pandas | 2.1.1 | 2.1.1 | ✅ |
+| scipy | 1.11.3 | 1.11.3 | ✅ |
+| scikit-learn | 1.3.1 | 1.3.1 | ✅ |
+| delu | 0.0.25 | 0.0.25 | ✅ |
+| rtdl_num_embeddings | 0.0.11 | 0.0.11 | ✅ |
+| rtdl_revisiting_models | 0.0.2 | 0.0.2 | ✅ |
+| optuna | 3.3.0 | 3.3.0 | ✅ |
+| tensorboard | 2.15.2 | 2.15.2 | ✅ |
+| torch | **2.5.1+cpu** | 2.0.1 + CUDA 11.8 | ❌ 已替换，原因见第六节 |
+
+完整依赖快照见 `logs/env-freeze-2026-12-13.txt`（65 个包）。
+
+## 三、代码版本
+
+| 项 | 值 |
+|---|---|
+| 上游仓库 | https://github.com/yandex-research/tabm |
+| 获取方式 | `python scripts/fetch_upstream.py`（按 commit 精确检出到 `third_party/tabm`） |
+| 固定 commit | `b53fd7cf2d9be2d66b918ca6cf66e0365e4ce11c`（2026-11-07，git status 干净） |
+| 许可证 | Apache License 2.0 |
+| 是否修改官方源码 | 否（如需修改，必须登记于 `third_party/UPSTREAM.md` 与 `DECLARATION.md`） |
+
+## 四、数据
+
+| 项 | 值 |
+|---|---|
+| 官方分发 | `huggingface.co/datasets/rototoHF/tabm-data` → `data.tar` |
+| 本机下载渠道 | `hf-mirror.com` 镜像（huggingface.co 在测试网络不可达） |
+| 文件大小 | 1,034,147,840 字节（约 986 MiB），与 HF 仓库记录完全一致 |
+| SHA-256 | `d8038250c20a83f241bab822c32b71c622c032b8c25559e9ab26caeafca5385d` |
+| 校验结论 | 与 HF 仓库该文件的 LFS oid 逐字符一致，可认定为同一文件 |
+| 解压位置 | `third_party/tabm/paper/data/`（78 个数据集目录，987 MB，不入库） |
+| 冒烟使用 | `california`（回归，16,512 训练样本，8 个特征） |
+
+完整下载与校验步骤见 `data/README.md`。
+
+## 五、冒烟测试记录（E0）
+
+命令（先激活 `tabm` 环境，再在 `third_party/tabm/paper` 目录下执行）：
+
+```bash
+python bin/model.py exp/debug/0.toml --force
+```
+
+结果：`EXIT=0`，末行为官方约定的收尾标记
+`[<<<] exp\debug\0 | 2026-12-13 18:29:56`。
+
+| 指标 | 值 |
+|---|---|
+| 总耗时 | **23.8 秒**（337 个 epoch，早停触发） |
+| 参数量 | 1,281（官方 debug 配置：MLP，1 block，d=128） |
+| train / val / test score | −0.5169 / −0.5369 / **−0.5484**（score = −RMSE，故 RMSE ≈ 0.548） |
+| 生成物 | `DONE`、`checkpoint.pt`、`predictions.npz`、`report.json`、`summary.json`、TensorBoard events |
+| 完整日志 | `logs/smoke-2026-12-13.log` |
+
+> 冒烟结果不代表论文数值——官方明确说明该配置仅用于验证环境是否可用。
+
+## 六、与官方的差异（须写入报告差异表）
+
+1. **torch 2.0.1 → 2.5.1**：torch 2.0.1 在 Windows 上对含反斜杠的绝对路径调用
+   `torch.save` 会报 `RuntimeError: Parent directory ... does not exist`，导致
+   checkpoint 无法保存（已做对照实验：同一路径改用正斜杠或文件对象即可通过，
+   排除中文目录因素）。升级到 2.5.1 后问题消失。**这是本机唯一无法沿用官方 pin
+   的依赖。**
+2. **官方 `environment.yaml` 不可用**：该文件是 Linux + CUDA 11.8 的完整 conda
+   导出（含 `cuda-*`、`ld_impl_linux-64`、`pytorch-cuda`），Windows 无法创建，
+   故改为 pip 安装等价依赖。
+3. **数据下载走镜像**：见第四节，哈希已与官方对齐，不构成数据版本差异。
+4. **AMP 自动关闭**：配置中 `amp = true`，但代码内 `amp_enabled` 依赖
+   `torch.cuda.is_available()`，CPU 下自动为 False。属官方逻辑，非人为修改。
+5. **未安装 `tabm` 包本体**：`paper/` 代码自包含（只用 `lib/`），且根
+   `pyproject.toml` 要求 `rtdl_num_embeddings>=0.0.12`，与 paper 环境的 0.0.11
+   冲突，故不 `pip install -e .`。
+
+## 七、对选题审批表资源估计的修正
+
+原表写"预计 30–60 分钟/数据集/种子（待实测）"，现已有实测基线：
+
+- 官方 debug 小配置（MLP，k=1，128 宽）在 `california` 上 **24 秒**完成 337 个 epoch。
+- 正式实验的 TabM 主方法（k=32）单步成本约为 k=1 的数十倍，估算单次训练在
+  **数分钟到十几分钟**量级，需在 E3 首轮实测后回填准确值。
+- 结论：原估计偏保守，"2 数据集 × 3 种子 ×（主方法 + 2 基线 + k 消融）"
+  在 CPU 上**可行**，无需降级到单数据集。
