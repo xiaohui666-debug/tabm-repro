@@ -7,15 +7,21 @@ dataset = "california"
 seed = 0
 
 [data]
-# 相对仓库根目录；真实数据不提交，按 data/README.md 的说明下载
-upstream_dir = "../tabm/paper/data"
-train_size = 16512
-val_size = 4128
+# 相对仓库根目录；真实数据不入库，按 data/README.md 的说明下载与校验
+dir = "third_party/tabm/paper/data/california"
+# 与官方 info.json 一致（合计 20,640）
+train_size = 13209
+val_size = 3303
 test_size = 4128
 n_features = 8
 task_type = "regression"
 
+[run]
+# 一次完整的冒烟运行，用于复算指标
+dir = "third_party/tabm/paper/exp/debug/0"
+
 [preprocessing]
-# 从训练集拟合，再施加到 val/test，避免"先全量标准化再划分"的泄漏
+# 上游 lib/data.py 在训练集上拟合 QuantileTransformer（num_policy = noisy-quantile），
+# E1 以静态检查方式核验"只有 train 参与 fit"
 fit_on_train_only = true
-scaler = "quantile"  # 与上游 lib/data.py 的默认口径一致，需在 E1 中核对
+scaler = "quantile"

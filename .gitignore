@@ -36,3 +36,6 @@ Thumbs.db
 .env
 *.pem
 *.key
+
+# 上游代码按需拉取，不入库
+third_party/tabm/

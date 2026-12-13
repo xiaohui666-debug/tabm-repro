@@ -33,6 +33,17 @@ python bin/model.py exp/debug/0.toml --force
 第 5 步成功后，`exp/debug/0/` 下会出现 `DONE`、`summary.json`、`report.json`
 与 TensorBoard 记录——这是"环境贯通"的完成标志。
 
+## E1：数据与指标核验
+
+```bash
+python scripts/e1_data_check.py
+```
+
+四项核验（划分与样本完整性、原始特征未被预归一化、预处理器仅在训练集拟合、
+RMSE 复算与官方口径对照）全部通过时退出码为 0，结果写入
+`results/raw/e1_data_check.json`。任何一项失败都会打印 `FAIL` 并返回 1，
+可直接接进 CI 或作为闸门检查。
+
 ## 目录结构
 
 | 路径 | 内容 |
@@ -52,7 +63,7 @@ python bin/model.py exp/debug/0.toml --force
 |---|---|---|
 | G1 | 论文选题审批 | 审批表已备，待签字 |
 | G2 | 环境贯通 + 冒烟 | **已完成**：CPU 23.8 s 跑通全链路 |
-| E1 | 数据与指标核验 | 进行中 |
+| E1 | 数据与指标核验 | **已完成**：划分/泄漏/预处理/口径四项核验通过 |
 | E2 | 基线（MLP / GBDT） | 未开始 |
 | E3 | 主方法 + ≥3 种子 | 未开始 |
 | E4 | 深入分析（k 的敏感性/效率） | 未开始 |
