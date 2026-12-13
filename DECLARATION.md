@@ -1,0 +1,65 @@
+# 声明（DECLARATION）
+
+本文件用于声明本复现工程的**代码来源、数据许可、AI 工具使用情况与个人贡献**，
+以便验收者区分"我做的"与"别人的"。
+
+## 一、本项目的性质
+
+本项目是《数据分析与数据挖掘实践》课程期末项目的**论文复现**工作，不是原创方法。
+被复现论文与上游代码的全部知识产权归原作者：
+
+- 论文：Gorishniy, Y., Kotelnikov, A., & Babenko, A. *TabM: Advancing Tabular Deep
+  Learning with Parameter-Efficient Ensembling*. ICLR 2025. arXiv:2410.24210
+- 代码：https://github.com/yandex-research/tabm ，许可证 **Apache-2.0**，
+  固定提交 `b53fd7cf2d9be2d66b918ca6cf66e0365e4ce11c`
+
+## 二、上游代码的使用方式
+
+- 上游代码**未纳入本仓库版本控制**，由 `scripts/fetch_upstream.py` 按固定 commit 拉取到
+  `third_party/tabm/`，因此不存在"整体复制他人代码而未注明来源"的问题。
+- **截至当前提交，未修改任何上游源码**：所有实验均以
+  `python bin/model.py <config.toml>` 原样调用。若后续为兼容性打补丁，必须在
+  `third_party/UPSTREAM.md` 与 `docs/differences.md` 中逐条登记：改了哪个文件、为什么、
+  对结果的影响。
+- 本项目自有部分（`src/tabm_repro/`、`scripts/`、`tests/`、文档）采用 Apache-2.0，
+  见 `LICENSE`。
+
+## 三、数据来源与许可
+
+| 项 | 内容 |
+|---|---|
+| 数据集 | TabM 论文配套数据（78 个表格数据集，本项目使用 `california`、`churn`） |
+| 分发地址 | `huggingface.co/datasets/rototoHF/tabm-data` → `data.tar` |
+| 大小 / 校验 | 1,034,147,840 字节 / SHA-256 `d8038250…485d`（与 HF LFS oid 一致） |
+| 原始出处 | `california` 来自 1990 年美国人口普查；`churn` 为运营商客户流失数据，均由上游打包分发 |
+| 是否入库 | **否**。仅提交下载方式与哈希，见 `data/README.md` |
+| 隐私 | 两者均为公开的脱敏表格数据，不含个人身份信息 |
+
+## 四、AI 工具使用声明
+
+按课程规范"无论代码来源如何，提交者必须能解释、测试、标注引用并承担正确性责任"，
+如实声明如下：
+
+| 范围 | 使用情况 |
+|---|---|
+| 复现胶水代码（`src/tabm_repro/`、`scripts/`） | 在 AI 编程助手（WorkBuddy）协助下编写，作者逐行审查并运行验证 |
+| 单元测试（21 个用例） | 同上；测试均可在本地与 CI 复跑通过 |
+| 文档（README、docs/、本文件） | 由 AI 助手起草，作者核对事实与数字后定稿 |
+| 实验执行与结果 | **全部在本机实际运行产生**，命令与日志见 `logs/`、`results/raw/`，无任何编造或引用他人结果冒充 |
+| 论文数值 | 均引自论文原文（附录 E Table 18），引用处标注了表号 |
+
+作者对以上内容的正确性负责，并可逐行解释实现细节。
+
+## 五、个人贡献
+
+- 环境贯通：Windows + CPU 下的依赖适配，torch 2.0.1 的 Windows checkpoint 缺陷定位与规避。
+- 数据核验（E1）：划分复原、跨划分重复检测、预处理泄漏检查、RMSE 独立复算。
+- 实验编排：`export_configs.py` / `run_eval.py`，保证"除种子外与官方逐字节一致"。
+- 结果分析：同种子配对比对、参数量与耗时对照、差异诊断。
+
+## 六、明确未做的事（避免误读）
+
+- 未复现论文全部 40+ 数据集，只做 2 个（`california`、`churn`），原因见差异表 D1。
+- 未复现 GBDT 基线（CatBoost/XGBoost/LightGBM）：上游 `exp/` 不含这些实现，
+  论文中的 GBDT 数值来自原论文。本项目第二个基线改为 **MLP×5 独立深集成**。
+- 未追平论文的绝对数值：CPU 与 GPU 的早停步数不同，允许存在小偏差，差异已量化。

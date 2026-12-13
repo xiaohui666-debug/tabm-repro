@@ -56,6 +56,11 @@ def main() -> int:
     parser.add_argument("--k", type=int, default=None, help="覆盖 [model] 段的 k")
     parser.add_argument("--tag", default=None, help="结果名，默认 <model>__<dataset>")
     parser.add_argument("--dry-run", action="store_true", help="只生成配置，不训练")
+    parser.add_argument(
+        "--resume",
+        action="store_true",
+        help="已存在 report.json 的种子直接复用，不重跑（长任务中断后续跑用）",
+    )
     args = parser.parse_args()
 
     if not PAPER.is_dir():
@@ -83,11 +88,26 @@ def main() -> int:
 
         text = rewrite_config(src_cfg.read_text(encoding="utf-8"), seed=seed, k=args.k)
         cfg_path = cfg_dir / f"seed{seed}.toml"
-        cfg_path.write_text(text, encoding="utf-8")
+        # 固定 LF：与 configs/ 下入库的配置逐字节一致，也避免 Windows 下
+        # CRLF 让"除种子外与官方一致"的审计产生无意义的行尾差异。
+        cfg_path.write_text(text, encoding="utf-8", newline="\n")
 
         out_dir = run_root / f"seed{seed}"
         rel_cfg = cfg_path.relative_to(PAPER).as_posix()
         rel_out = out_dir.relative_to(PAPER).as_posix()
+
+        # 断点续跑：已完成（有 report.json）的种子直接复用，避免长任务中断后
+        # 从头再来。仅在显式传 --resume 时生效，默认仍会重跑并留档旧结果。
+        if args.resume and (out_dir / "report.json").is_file():
+            report = json.loads((out_dir / "report.json").read_text(encoding="utf-8"))
+            report.setdefault("wall_seconds", None)
+            reports[seed] = report
+            print(
+                f"[SKIP] seed={seed} 已有结果，复用 "
+                f"test score={report['metrics']['test']['score']:.6f}",
+                flush=True,
+            )
+            continue
         # 注意：不传 --force。官方 start() 在 force 时会调用 shutil.rmtree，
         # 而某些沙箱环境会拦截删除操作导致整次运行失败。这里改为自行把
         # 旧的输出目录改名留档，让 start() 走"创建新目录"的正常分支。
@@ -130,6 +150,24 @@ def main() -> int:
         print(f"dry-run 完成，配置在 {cfg_dir}")
         return 0
 
+    RAW.mkdir(parents=True, exist_ok=True)
+    out_json = RAW / f"{tag}.json"
+
+    wall = {s: r.get("wall_seconds") for s, r in sorted(reports.items())}
+    total = round(time.time() - started, 1)
+    # --resume 复用已完成的结果时，report.json 里没有 wall_seconds 字段。
+    # 若直接写盘就会把上一次真实记录的耗时覆盖成 null/0（曾经发生过），
+    # 故此处从既有汇总里回填，保证"复用"不会丢失已测数据。
+    if out_json.is_file() and any(v is None for v in wall.values()):
+        previous = json.loads(out_json.read_text(encoding="utf-8"))
+        previous_wall = previous.get("wall_seconds") or {}
+        wall = {
+            s: (v if v is not None else previous_wall.get(str(s)))
+            for s, v in wall.items()
+        }
+        if all(v is not None for v in wall.values()):
+            total = previous.get("wall_seconds_total", total)
+
     summary = summarize_reports(reports)
     summary.update(
         {
@@ -142,12 +180,10 @@ def main() -> int:
                 "path": "third_party/tabm",
                 "source_config": f"exp/{args.model}/{args.dataset}/0-evaluation",
             },
-            "wall_seconds_total": round(time.time() - started, 1),
-            "wall_seconds": {s: r["wall_seconds"] for s, r in sorted(reports.items())},
+            "wall_seconds_total": total,
+            "wall_seconds": wall,
         }
     )
-    RAW.mkdir(parents=True, exist_ok=True)
-    out_json = RAW / f"{tag}.json"
     out_json.write_text(
         json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8"
     )

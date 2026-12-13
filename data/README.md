@@ -37,9 +37,14 @@ tar -xf ../tabm/paper/local/data.tar -C ../tabm/paper/data
 
 ## 划分口径（E1 核验对象）
 
-`california` 共 20,640 条样本，按上游固定顺序切成 16,512 / 4,128 / 4,128，
-预处理仅在训练集上拟合。E1 阶段用 `src/tabm_repro/metrics.py` 独立复算
-RMSE，与上游 `report.json` 对照，确认评价代码口径一致。
+`california` 共 20,640 条样本，按上游固定顺序切成 **13,209 / 3,303 / 4,128**
+（64% / 16% / 20%），预处理仅在训练集上拟合。上述划分已由 E1 核验复算，
+逐项结果见 `results/raw/e1_data_check.json`；E1 另用
+`src/tabm_repro/metrics.py` 独立复算 RMSE，与上游 `report.json` 的最大偏差
+为 1.8e-08，确认评价代码口径一致。
+
+> 早期文档曾写"16,512 训练样本"，那是对 20,640 按 80/20 切分的估算，并非
+> 上游实际划分；以本节的 13,209 / 3,303 / 4,128 为准。
 
 ## 小样例
 

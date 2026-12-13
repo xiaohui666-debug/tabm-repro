@@ -1,0 +1,121 @@
+# 复现手册（REPRODUCTION）
+
+> 目标：任何人拿到本仓库，在**一块 CPU** 上从零走到"能判定的结论"。
+> 不含任何"我的电脑能跑"的隐性前提：所有路径相对仓库根，所有版本显式声明。
+
+- 上游代码：`yandex-research/tabm` @ `b53fd7cf2d9be2d66b918ca6cf66e0365e4ce11c`（Apache-2.0）
+- 论文：*TabM: Advancing Tabular Deep Learning with Parameter-Efficient Ensembling*（ICLR 2025）
+- 对照口径：论文附录 E **Table 18 "Single model" 列**
+
+## 0. 机器要求
+
+| 项 | 最低 | 本复现实测 |
+|---|---|---|
+| CPU | 4 核 | i7-13700H（14C/20T，`torch.get_num_threads()`=14） |
+| 内存 | 8 GB | 16 GB |
+| 磁盘 | 3 GB（含数据） | 数据 987 MB + 仓库 < 50 MB |
+| GPU | **不需要** | 无 NVIDIA/CUDA，全程 CPU |
+| 系统 | Windows 10+/Linux/macOS | Windows 11 22631 |
+
+## 1. 建环境
+
+```bash
+conda create -y -n tabm python=3.10 pip
+conda activate tabm
+pip install -e ".[dev]"          # 测试与代码质量工具
+pip install -e ".[train]"        # torch 2.5.1+cpu 与上游依赖
+pip install matplotlib           # 仅生成图表需要
+```
+
+**为什么不用官方 `paper/environment.yaml`**：该文件是 Linux + CUDA 11.8 的完整 conda
+导出（含 `cuda-*`、`ld_impl_linux-64`、`pytorch-cuda`），Windows 无法创建。
+**为什么 torch 是 2.5.1 而不是官方 pin 的 2.0.1**：2.0.1 在 Windows 下对含反斜杠的
+绝对路径调用 `torch.save` 会报 `Parent directory ... does not exist`，checkpoint
+存不下来；升级后消失。这是唯一无法沿用官方 pin 的依赖，已记入差异表 D3。
+
+## 2. 取代码与数据
+
+```bash
+python scripts/fetch_upstream.py          # 按固定 commit 检出到 third_party/tabm
+# 数据：按 data/README.md 下载 data.tar，SHA-256 必须为
+#   d8038250c20a83f241bab822c32b71c622c032b8c25559e9ab26caeafca5385d
+```
+
+数据不入库。哈希与 HuggingFace 该文件的 LFS oid 逐字符一致，可认定为同一文件。
+
+## 3. 质量门禁（不训练，秒级）
+
+```bash
+ruff format --check . && ruff check .
+pytest -q                                  # 21 个用例，合成数据，无需真实数据集
+```
+
+CI（`.github/workflows/ci.yml`）在 push 到 main 与 PR 时跑同一组命令，Python 3.10/3.11 双矩阵。
+
+## 4. 冒烟（验证环境贯通，约 24 秒）
+
+```bash
+cd third_party/tabm/paper
+python bin/model.py exp/debug/0.toml --force
+```
+
+成功标志：`exp/debug/0/` 下出现 `DONE`、`report.json`、`predictions.npz`、TensorBoard 事件。
+实测 337 epoch / 23.8 s / 1,281 参数 / test score −0.5484（score = −RMSE）。
+
+> 注意：`--force` 内部走 `shutil.rmtree`，在某些沙箱环境会被 safe-delete 拦截并返回
+> 退出码 1。这种环境下改用不带 `--force` 的写法，先把旧目录改名留档。
+
+## 5. 数据核验（E1，秒级）
+
+```bash
+python scripts/e1_data_check.py           # 四项核验，全过退 0，结果写 results/raw/e1_data_check.json
+```
+
+四项：划分与样本完整性（13,209 / 3,303 / 4,128）、跨划分重复行（0）、原始特征未预归一化、
+预处理器仅在训练集拟合；外加 RMSE 独立复算与官方 `report.json` 对照（最大偏差 1.8e-08）。
+
+## 6. 正式实验
+
+```bash
+# 配置先入库（可审计），再按配置跑；脚本只改 seed，其余逐字节沿用官方 0-evaluation
+python scripts/export_configs.py --dataset california --model tabm \
+    --seeds 0-14 --out configs/e3_tabm_california
+python scripts/run_eval.py --dataset california --model tabm --seeds 0-14 --resume
+python scripts/run_eval.py --dataset churn      --model tabm --seeds 0-14
+python scripts/run_eval.py --dataset churn      --model mlp  --seeds 0-14
+```
+
+- 输出写 `third_party/tabm/paper/runs/<model>__<dataset>/seed<N>/`，汇总写 `results/raw/<tag>.json`；
+- **绝不覆盖**官方 `exp/` 下的参照结果，两者可同种子配对比较；
+- `--resume` 跳过已有 `report.json` 的种子，长任务中断后不必从头再来。
+
+**实测耗时（CPU）**：churn 单种子约 172 s；california k=32 约 58–85 分钟/种子，
+15 种子约 20 小时。california 是唯一关键路径，必须夜间连续跑。
+
+## 7. 出图
+
+```bash
+python scripts/make_figures.py            # 数据不足的图会跳过并说明原因
+```
+
+图只读 `results/raw/*.json` 与官方 `report.json`，不画任何示意数字。
+
+## 8. 产物与判据
+
+| 产物 | 位置 | 判据 |
+|---|---|---|
+| 环境与差异 | `docs/environment.md` | 版本、commit、数据哈希齐全 |
+| 差异表 | `docs/differences.md` | 每条差异有原因与影响 |
+| 事实卡 | `docs/paper-card.md` | 主张—证据映射可逐条查 |
+| 原始指标 | `results/raw/*.json` | 含每种子分数、参数量、best_step |
+| 图表 | `results/figures/*.png` | 由脚本生成，不手改 |
+| 报告 | `docs/report.md` | 数字均可在上述文件查到 |
+
+## 9. 常见问题
+
+| 现象 | 原因 | 处理 |
+|---|---|---|
+| `torch.save` 报 Parent directory does not exist | torch 2.0.1 + Windows 反斜杠路径 | 升 2.5.1（差异 D3） |
+| `--force` 退出码 1、目录未删 | 沙箱 safe-delete 拦截 `shutil.rmtree` | 去掉 `--force`，手工/脚本改名留档 |
+| `bin/ensemble.py` 断言失败 | 它要求 cwd 为 `paper/` 且存在 `pixi.toml` | `cd third_party/tabm/paper` 后运行 |
+| HuggingFace 下载超时 | 网络不可达 | 用 `hf-mirror.com` 镜像，校验 SHA-256 后可用 |
