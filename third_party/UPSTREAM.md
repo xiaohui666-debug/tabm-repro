@@ -35,4 +35,4 @@ Windows 兼容打补丁），必须在此处逐条记录：改了哪个文件、
 
 上游 `paper/environment.yaml` 为 Linux + CUDA 的 conda 导出，且 pin 了
 `torch==2.0.1`。该版本在 Windows 下无法以反斜杠绝对路径保存 checkpoint
-（已做对照实验确认），故本机改用 `torch==2.5.1+cpu`，详见 `docs/环境清单.md`。
+（已做对照实验确认），故本机改用 `torch==2.5.1+cpu`，详见 `docs/environment.md`。
