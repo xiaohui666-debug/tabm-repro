@@ -1,0 +1,27 @@
+{
+  "n": 1,
+  "mean": 0.8595,
+  "std": 0.0,
+  "min": 0.8595,
+  "max": 0.8595,
+  "scores": {
+    "0": 0.8595
+  },
+  "n_parameters": 194112,
+  "best_step_median": 550,
+  "tag": "tabm__churn",
+  "dataset": "churn",
+  "model": "tabm",
+  "k": null,
+  "seeds": [
+    0
+  ],
+  "upstream": {
+    "path": "third_party/tabm",
+    "source_config": "exp/tabm/churn/0-evaluation"
+  },
+  "wall_seconds_total": 172.2,
+  "wall_seconds": {
+    "0": 172.1
+  }
+}
