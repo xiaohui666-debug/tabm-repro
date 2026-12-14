@@ -19,9 +19,10 @@
 | D9 | 早停步数 | churn seed0：best_step 475 | churn seed0：best_step **550** | D3/D5/D6 导致训练轨迹不同 | 分数差 +0.0010（0.8595 vs 0.8585）；参数量 194,112 与官方**完全相同**，说明结构无误、差异只来自训练过程 | `results/raw/tabm__churn.json` |
 | D10 | 数据获取 | HuggingFace 官方 | `hf-mirror.com` 镜像 | 官方域名在测试网络不可达 | **不构成版本差异**：文件 1,034,147,840 字节、SHA-256 与 HF LFS oid 逐字符一致 | `data/README.md` |
 | D11 | 配置改写 | 作者 `0-evaluation/*.toml` | 只改顶格 `seed`（消融时改 `[model].k`），其余逐字节不变 | 让"除种子外与官方一致"可被审计 | **一致**（这是可复现性的核心保证） | `configs/README.md`、`tests/test_experiments.py` |
-| D12 | 指标口径 | california RMSE↓、churn Accuracy↑；上游 score = −RMSE | 同 | — | **一致**：E1 用独立实现复算 RMSE，与官方 `report.json` 最大偏差 1.8e-08 | `results/raw/e1_data_check.json` |
-| D13 | 划分与预处理 | 上游固定划分，`noisy-quantile` 仅在训练集 fit | 同（未改数据代码） | — | **一致**：13,209/3,303/4,128，跨划分重复行 0，3 处 `.fit()` 全部只喂 train | 同上 |
+| D12 | 指标口径 | california RMSE↓、churn Accuracy↑；上游 score = −RMSE / accuracy | 同 | — | **一致**：E1 用独立实现复算——california 的 RMSE 与官方 `report.json` 最大偏差 1.6e-08；churn 的 accuracy 与官方**完全相等**（差 0，整数标签等值比较） | `results/raw/e1_data_check__california.json`、`__churn.json` |
+| D13 | 划分与预处理 | 上游固定划分，`noisy-quantile` 仅在训练集 fit | 同（未改数据代码） | — | **一致**：california 13,209/3,303/4,128、churn 6,400/1,600/2,000；跨划分重复行 0；3 处 `.fit()` 全部只喂 train | 同上 |
 | D14 | 时间成本报告 | 论文未报告 CPU 端到端时间 | 补充实测（单种子分钟级、15 种子 20 小时级） | CPU 复现的必要补充信息 | 属增量信息，不构成与原论文的冲突 | `docs/environment.md` §七 |
+| D15 | E1 指标复算的对照运行目录 | 官方 `exp/` 下带 `predictions.npz` 的运行目录 | 本仓库 `runs/<tag>/seed0`（同样含 `report.json` + `predictions.npz`） | 上游 `.gitignore` 含 `**/exp/**/*.*`，发布的仓库里 `exp/` 下没有任何预测文件，官方运行目录无法直接用于复算 | **不影响核验效力**：复算对象是我们按官方配置跑出的预测，且报告分数与 `runs/*/report.json` 同源，等于顺带证明了"我们产出的分数"与"独立实现的指标"一致 | `scripts/e1_data_check.py` 注释、`results/raw/e1_data_check__*.json` |
 
 ## 二、一句话总结（答辩可用）
 

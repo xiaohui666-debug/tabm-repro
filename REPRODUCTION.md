@@ -68,11 +68,22 @@ python bin/model.py exp/debug/0.toml --force
 ## 5. 数据核验（E1，秒级）
 
 ```bash
-python scripts/e1_data_check.py           # 四项核验，全过退 0，结果写 results/raw/e1_data_check.json
+python scripts/e1_data_check.py \
+    --data-dir third_party/tabm/paper/data/california \
+    --run-dir third_party/tabm/paper/runs/tabm__california/seed0   # 结果写 results/raw/e1_data_check__california.json
+
+python scripts/e1_data_check.py \
+    --data-dir third_party/tabm/paper/data/churn \
+    --run-dir third_party/tabm/paper/runs/tabm__churn/seed0        # 结果写 results/raw/e1_data_check__churn.json
 ```
 
-四项：划分与样本完整性（13,209 / 3,303 / 4,128）、跨划分重复行（0）、原始特征未预归一化、
-预处理器仅在训练集拟合；外加 RMSE 独立复算与官方 `report.json` 对照（最大偏差 1.8e-08）。
+四项：划分与样本完整性（california 13,209 / 3,303 / 4,128；churn 6,400 / 1,600 / 2,000）、
+跨划分重复行（0）、原始特征未预归一化、预处理器仅在训练集拟合；外加主指标独立复算与
+官方 `report.json` 对照（california RMSE 最大偏差 1.6e-08，churn accuracy 差 0）。
+指标由 `info.json` 的 `task_type` 决定，回归算 RMSE、分类算 accuracy。
+
+> 第 4 项需要一次完整运行的 `predictions.npz`，所以本步放在主实验之后执行更自然；
+> 若此时还没跑过实验，先做第 6 步，再回来跑本条。缺文件时脚本返回 2 并提示要补哪条命令。
 
 ## 6. 正式实验
 

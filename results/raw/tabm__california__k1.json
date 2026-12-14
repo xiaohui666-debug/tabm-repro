@@ -1,0 +1,40 @@
+{
+  "n": 5,
+  "mean": -0.4943397947755971,
+  "std": 0.007952290612593104,
+  "min": -0.50666371030426,
+  "max": -0.48802903337079667,
+  "scores": {
+    "0": -0.50666371030426,
+    "1": -0.48802903337079667,
+    "2": -0.4885843328160688,
+    "3": -0.4904631122849636,
+    "4": -0.497958785101896
+  },
+  "n_parameters": 326809,
+  "best_step_median": 3276,
+  "tag": "tabm__california__k1",
+  "dataset": "california",
+  "model": "tabm",
+  "k": 1,
+  "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+  ],
+  "upstream": {
+    "path": "third_party/tabm",
+    "source_config": "exp/tabm/california/0-evaluation"
+  },
+  "wall_seconds_total": 206.5,
+  "wall_seconds": {
+    "0": 29.5,
+    "1": 48.0,
+    "2": 48.5,
+    "3": 43.1,
+    "4": 37.3
+  },
+  "cpu_affinity_mask": "0xFFF"
+}

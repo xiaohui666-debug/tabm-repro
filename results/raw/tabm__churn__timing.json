@@ -1,0 +1,31 @@
+{
+  "n": 2,
+  "mean": 0.8605,
+  "std": 0.0014142135623730963,
+  "min": 0.8595,
+  "max": 0.8615,
+  "scores": {
+    "0": 0.8595,
+    "1": 0.8615
+  },
+  "n_parameters": 194112,
+  "best_step_median": 500.0,
+  "tag": "tabm__churn__timing",
+  "dataset": "churn",
+  "model": "tabm",
+  "k": null,
+  "seeds": [
+    0,
+    1
+  ],
+  "upstream": {
+    "path": "third_party/tabm",
+    "source_config": "exp/tabm/churn/0-evaluation"
+  },
+  "wall_seconds_total": 221.8,
+  "wall_seconds": {
+    "0": 134.7,
+    "1": 87.1
+  },
+  "cpu_affinity_mask": "0xFFF"
+}

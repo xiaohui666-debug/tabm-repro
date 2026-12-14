@@ -1,0 +1,31 @@
+{
+  "n": 2,
+  "mean": -0.4918332167724496,
+  "std": 0.005177936519079215,
+  "min": -0.495494570797644,
+  "max": -0.4881718627472552,
+  "scores": {
+    "0": -0.495494570797644,
+    "1": -0.4881718627472552
+  },
+  "n_parameters": 45553,
+  "best_step_median": 8684.0,
+  "tag": "mlp__california__timing",
+  "dataset": "california",
+  "model": "mlp",
+  "k": null,
+  "seeds": [
+    0,
+    1
+  ],
+  "upstream": {
+    "path": "third_party/tabm",
+    "source_config": "exp/mlp/california/0-evaluation"
+  },
+  "wall_seconds_total": 49.3,
+  "wall_seconds": {
+    "0": 21.4,
+    "1": 27.9
+  },
+  "cpu_affinity_mask": "0xFFF"
+}

@@ -96,6 +96,15 @@ python bin/model.py exp/debug/0.toml --force
 5. **未安装 `tabm` 包本体**：`paper/` 代码自包含（只用 `lib/`），且根
    `pyproject.toml` 要求 `rtdl_num_embeddings>=0.0.12`，与 paper 环境的 0.0.11
    冲突，故不 `pip install -e .`。
+6. **训练进程绑定性能核（P 核）**：本机 i7-13700H 为 6P+8E 混合架构。用户正在
+   用机时，Windows 调度器会把后台训练线程迁到能效核（E 核），单核性能约为主
+   核的 1/4。实测同一种子 `tabm/california` 每轮耗时由 **12.4 秒退化为 47 秒**
+   （同期整机 CPU 占用仅 5%、训练进程仅占 0.5 核，可排除算力饱和；已插电满频，
+   可排除降频）。解决办法是用 `TABM_CPU_AFFINITY_MASK=0xFFF`（逻辑核 0–11，
+   即 6 个 P 核含超线程）运行，`scripts/run_eval.py` 会设置本进程亲和性并由子
+   进程继承，掩码同时写入汇总 JSON 的 `cpu_affinity_mask` 字段备查。
+   **只影响墙钟时间，不影响任何数值结果**；但耗时类结论（如"TabM 与单模型
+   成本相当"）必须在同一掩码下测量才可比。
 
 ## 七、对选题审批表资源估计的修正
 

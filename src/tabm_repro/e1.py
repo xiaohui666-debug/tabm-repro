@@ -6,8 +6,9 @@
    是否存在完全重复的样本（同一对象跨训练/测试即为泄漏）。
 2. **预处理有没有泄漏**：发布的数据是否为未归一化的原始值；上游代码是否
    只在训练集上拟合预处理器。
-3. **评价口径对不对**：用本仓库独立实现的 RMSE 复算官方预测文件，与
-   ``report.json`` 中的分数对照。
+3. **评价口径对不对**：用本仓库独立实现的指标复算官方预测文件，与
+   ``report.json`` 中的分数对照。**回归复算 RMSE，分类复算 accuracy**，
+   由数据集 ``info.json`` 的 ``task_type`` 决定，不写死任务类型。
 
 命令行入口见 ``scripts/e1_data_check.py``。
 """
@@ -21,9 +22,35 @@ from typing import Any
 
 import numpy as np
 
-from tabm_repro.metrics import rmse
+from tabm_repro.metrics import accuracy, probs_to_labels, rmse
 
 PARTS = ("train", "val", "test")
+
+
+def read_task_type(data_dir: Path) -> str:
+    """从官方 ``info.json`` 读任务类型：regression / binclass / multiclass。"""
+    info = json.loads((data_dir / "info.json").read_text(encoding="utf-8"))
+    return str(info.get("task_type", "regression"))
+
+
+def _label_summary(y: np.ndarray, task_type: str) -> dict[str, Any]:
+    """按任务类型给出标签分布摘要。
+
+    回归看均值/标准差/极值；分类看各类样本数，便于确认两类是否失衡
+    （churn 为 79.6% / 20.4%，失衡程度直接决定 accuracy 的可解释性）。
+    """
+    if task_type == "regression":
+        return {
+            "mean": round(float(y.mean()), 6),
+            "std": round(float(y.std()), 6),
+            "min": round(float(y.min()), 6),
+            "max": round(float(y.max()), 6),
+        }
+    values, counts = np.unique(y, return_counts=True)
+    return {
+        "counts": {str(int(v)): int(c) for v, c in zip(values, counts, strict=True)},
+        "positive_rate": round(float(np.mean(y)), 6),
+    }
 
 
 def _row_keys(x: np.ndarray) -> set[bytes]:
@@ -35,6 +62,7 @@ def _row_keys(x: np.ndarray) -> set[bytes]:
 def check_partition(data_dir: Path) -> dict[str, Any]:
     """核验划分尺寸与官方元信息一致，并检测跨划分重复样本。"""
     info = json.loads((data_dir / "info.json").read_text(encoding="utf-8"))
+    task_type = str(info.get("task_type", "regression"))
     x = {part: np.load(data_dir / f"X_num_{part}.npy") for part in PARTS}
     y = {part: np.load(data_dir / f"Y_{part}.npy") for part in PARTS}
 
@@ -64,17 +92,10 @@ def check_partition(data_dir: Path) -> dict[str, Any]:
         "passed": bool(size_ok and overlap_ok and feature_ok and label_ok),
         "sizes": sizes,
         "expected_sizes": expected,
+        "task_type": task_type,
         "n_num_features": int(x["train"].shape[1]),
         "duplicate_rows_across_parts": overlaps,
-        "labels": {
-            part: {
-                "mean": round(float(y[part].mean()), 6),
-                "std": round(float(y[part].std()), 6),
-                "min": round(float(y[part].min()), 6),
-                "max": round(float(y[part].max()), 6),
-            }
-            for part in PARTS
-        },
+        "labels": {part: _label_summary(y[part], task_type) for part in PARTS},
     }
 
 
@@ -124,38 +145,82 @@ def check_preprocessing_fit_on_train(data_dir: Path) -> dict[str, Any]:
 def check_metric(
     data_dir: Path, run_dir: Path, tolerance: float = 1e-5
 ) -> dict[str, Any]:
-    """用独立实现复算 RMSE，与官方 ``report.json`` 对照。"""
+    """用独立实现复算主指标，与官方 ``report.json`` 对照。
+
+    回归复算 RMSE（``score = -RMSE``）；分类先把概率还原成标签再复算 accuracy
+    （``score = accuracy``）。预测文件是概率还是标签由 ``report.json`` 的
+    ``prediction_type`` 给出，分类下两种都能处理。
+    """
+    task_type = read_task_type(data_dir)
     report = json.loads((run_dir / "report.json").read_text(encoding="utf-8"))
     preds = np.load(run_dir / "predictions.npz")
+    prediction_type = report.get("prediction_type")
 
     rows: dict[str, Any] = {}
     all_ok = True
     for part in PARTS:
         y_true = np.load(data_dir / f"Y_{part}.npy")
-        my_rmse = rmse(y_true, preds[part])
-        official = report["metrics"][part]
-        diff = abs(my_rmse - official["rmse"])
+        raw = preds[part]
+        extra: dict[str, Any] = {}
+
+        if task_type == "regression":
+            mine = rmse(y_true, raw)
+            official = float(report["metrics"][part]["rmse"])
+            metric = "rmse"
+        else:
+            if prediction_type == "labels":
+                labels = np.asarray(raw).astype(np.int64)
+            else:
+                labels = probs_to_labels(raw, task_type)
+            mine = accuracy(y_true, labels)
+            official = float(report["metrics"][part]["accuracy"])
+            metric = "accuracy"
+            # 全预测同一类也会得到非零 accuracy，附上预测分布便于看出这种退化解
+            values, counts = np.unique(labels, return_counts=True)
+            extra["predicted_counts"] = {
+                str(int(v)): int(c) for v, c in zip(values, counts, strict=True)
+            }
+
+        diff = abs(mine - official)
         ok = diff <= tolerance
         all_ok = all_ok and ok
         rows[part] = {
-            "recomputed_rmse": round(my_rmse, 8),
-            "official_rmse": round(float(official["rmse"]), 8),
-            "official_score": round(float(official["score"]), 8),
+            "metric": metric,
+            "recomputed": round(float(mine), 8),
+            "official": round(official, 8),
+            "official_score": round(float(report["metrics"][part]["score"]), 8),
             "abs_diff": float(f"{diff:.3e}"),
             "passed": ok,
+            **extra,
         }
 
     return {
-        "name": "指标口径一致（RMSE 复算）",
+        "name": (
+            "指标口径一致（RMSE 复算）"
+            if metric == "rmse"
+            else "指标口径一致（accuracy 复算）"
+        ),
         "passed": bool(all_ok),
+        "task_type": task_type,
+        "prediction_type": prediction_type,
         "tolerance": tolerance,
-        "note": "score = -RMSE；差异仅来自 float32 预测精度",
+        "note": (
+            "score = -RMSE；差异仅来自 float32 预测精度"
+            if metric == "rmse"
+            else "score = accuracy；probabilities 先 round/argmax 还原标签再比"
+        ),
         "parts": rows,
     }
 
 
-def run_all(data_dir: Path, run_dir: Path) -> dict[str, Any]:
-    """依次执行四项核验并汇总。"""
+def run_all(
+    data_dir: Path, run_dir: Path, dataset: str | None = None
+) -> dict[str, Any]:
+    """依次执行四项核验并汇总。
+
+    ``dataset`` 默认取数据目录名（``data/california`` → ``california``），
+    不再写死具体数据集。
+    """
     checks = [
         check_partition(data_dir),
         check_raw_features(data_dir),
@@ -164,7 +229,8 @@ def run_all(data_dir: Path, run_dir: Path) -> dict[str, Any]:
     ]
     return {
         "stage": "E1",
-        "dataset": "california",
+        "dataset": dataset or data_dir.name,
+        "task_type": read_task_type(data_dir),
         "data_dir": data_dir.as_posix(),
         "run_dir": run_dir.as_posix(),
         "all_passed": all(c["passed"] for c in checks),
