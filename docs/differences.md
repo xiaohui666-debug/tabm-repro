@@ -3,33 +3,41 @@
 > 对应指导书 9.4。原则：**每条差异都写清"是什么、为什么、对结论有何影响"**，
 > 不静默处理。没有差异的维度也列出并注明"一致"，避免验收时无法判断。
 > 数值证据可追到 `docs/environment.md`、`results/raw/`、`logs/`。
+>
+> **三栏归类口径**：**方法** = 算法、结构与评价口径；**实现细节** = 代码、依赖、数值精度、
+> 数据管线；**实验设置** = 数据与划分、基线、随机种子、调参、硬件与规模。
 
 ## 一、差异条目
 
-| 编号 | 维度 | 论文 / 官方 | 本复现 | 差异原因 | 对结论的影响 | 证据 |
-|---|---|---|---|---|---|---|
-| D1 | 数据集数量 | 主基准 40+ 个（附录 E Table 18） | **2 个**：`california`（回归）、`churn`（二分类） | CPU-only，单数据集 15 种子即 20 小时量级（见 D5） | 结论普适性受限：只能证明机制在两个异质任务上方向一致，不能声称"全基准复现" | `REPRODUCTION.md` §6 耗时表 |
-| D2 | 基线范围 | DL 基线 10+ 个 + GBDT 3 个（CatBoost/XGBoost/LightGBM） | **MLP（k=1）**、**MLP×5 独立深集成**、**CatBoost（GBDT）**，均 15 种子实测 | 上游 `exp/` 无 GBDT 实现；但论文附录 D.17 指出 GBDT 结果复用于同团队的 `tabular-dl-tabr` 仓库，照搬其 `exp/catboost_/<ds>/2-evaluation/*.toml` 即可同源复跑 | 三族基线：可判定"优于同 backbone MLP"、"逼近 5 模型集成"与"与 GBDT 竞争（CatBoost）"三条；**XGBoost/LightGBM 与其余 DL 基线仍未复现**，主张 C 只覆盖 CatBoost | `results/raw/catboost__*.json`、`third_party/tabr_catboost/` |
-| D3 | torch 版本 | `2.0.1` + CUDA 11.8 | **`2.5.1`+cpu** | 2.0.1 在 Windows 下 `torch.save` 传反斜杠绝对路径报 `Parent directory does not exist`，checkpoint 存不下来（已做对照：换正斜杠即通过，排除中文路径） | 训练轨迹可能微差（随机数生成与算子实现），表现为早停步数不同（见 D9）；模型结构与超参未变 | `docs/environment.md` §六 |
-| D4 | 环境构建方式 | `paper/environment.yaml`（Linux + CUDA 的 conda 全量导出） | pip 安装等价依赖 | 该 yaml 含 `cuda-*`、`ld_impl_linux-64`、`pytorch-cuda`，Windows 无法创建 | 无：numpy/pandas/scipy/sklearn/delu/rtdl_* 版本逐项对齐官方 pin | `docs/environment.md` §二 版本对照表 |
-| D5 | 硬件 | 论文使用 GPU（A100 级） | **CPU-only**（i7-13700H） | 本机无 NVIDIA 独显、无 CUDA | 步速低约 2 个数量级：k=32 约 0.27–0.39 s/步；但早停由**验证集指标**触发，收敛判据不变，不改变方法等价性 | `docs/environment.md` §七 |
-| D6 | 混合精度 | GPU 下 `amp = true` 生效 | **自动关闭** | 上游代码 `amp_enabled` 依赖 `torch.cuda.is_available()`，CPU 下为 False | 数值精度高于论文（fp32 vs 混合精度），梯度舍入不同，**种子级无法逐位复现**，只保证"同流程、同统计结论" | 同上 §六.4 |
-| D7 | 调参协议 | 100 / 50 / 25 trials（按数据集分组） | 复用作者已调好的配置（california：lr=8.72e-4、wd=0.0378、dropout=0.208；churn：lr=7.09e-4、wd=0） | CPU 无法承担 100 trials × 15 种子 | 不检验"调参协议本身"的稳健性；但**剥离了调参差异**，比较的是同一配置下模型结构的效果，对该主张更纯粹 | `configs/e3_tabm_*/seed*.toml` |
-| D8 | 随机种子 | 多数数据集 15 个，报 mean±std（附录 D.2） | **15 个（seed 0–14）**，同口径 | — | **一致**：且与作者公开的 15 份结果逐种子对应，可配对比较 | `results/raw/*.json` |
-| D9 | 早停步数 | churn seed0：best_step 475 | churn seed0：best_step **550** | D3/D5/D6 导致训练轨迹不同 | 分数差 +0.0010（0.8595 vs 0.8585）；参数量 194,112 与官方**完全相同**，说明结构无误、差异只来自训练过程 | `results/raw/tabm__churn.json` |
-| D10 | 数据获取 | HuggingFace 官方 | `hf-mirror.com` 镜像 | 官方域名在测试网络不可达 | **不构成版本差异**：文件 1,034,147,840 字节、SHA-256 与 HF LFS oid 逐字符一致 | `data/README.md` |
-| D11 | 配置改写 | 作者 `0-evaluation/*.toml` | 只改顶格 `seed`（消融时改 `[model].k`），其余逐字节不变 | 让"除种子外与官方一致"可被审计 | **一致**（这是可复现性的核心保证） | `configs/README.md`、`tests/test_experiments.py` |
-| D12 | 指标口径 | california RMSE↓、churn Accuracy↑；上游 score = −RMSE / accuracy | 同 | — | **一致**：E1 用独立实现复算——california 的 RMSE 与官方 `report.json` 最大偏差 1.6e-08；churn 的 accuracy 与官方**完全相等**（差 0，整数标签等值比较） | `results/raw/e1_data_check__california.json`、`__churn.json` |
-| D13 | 划分与预处理 | 上游固定划分，`noisy-quantile` 仅在训练集 fit | 同（未改数据代码） | — | **一致**：california 13,209/3,303/4,128、churn 6,400/1,600/2,000；跨划分重复行 0；3 处 `.fit()` 全部只喂 train | 同上 |
-| D14 | 时间成本报告 | 论文未报告 CPU 端到端时间 | 补充实测（单种子分钟级、15 种子 20 小时级） | CPU 复现的必要补充信息 | 属增量信息，不构成与原论文的冲突 | `docs/environment.md` §七 |
-| D15 | E1 指标复算的对照运行目录 | 官方 `exp/` 下带 `predictions.npz` 的运行目录 | 本仓库 `runs/<tag>/seed0`（同样含 `report.json` + `predictions.npz`） | 上游 `.gitignore` 含 `**/exp/**/*.*`，发布的仓库里 `exp/` 下没有任何预测文件，官方运行目录无法直接用于复算 | **不影响核验效力**：复算对象是我们按官方配置跑出的预测，且报告分数与 `runs/*/report.json` 同源，等于顺带证明了"我们产出的分数"与"独立实现的指标"一致 | `scripts/e1_data_check.py` 注释、`results/raw/e1_data_check__*.json` |
-| D16 | CatBoost 的配置来源与版本 | 论文 Table 18 的 CatBoost 数值由作者复用 Gorishniy et al. (2024)（附录 D.17） | 照搬 `tabular-dl-tabr` 的 `exp/catboost_/<ds>/2-evaluation/0..14.toml`（15 种子）在本机重跑；本机 catboost 1.2.10，官方 `environment.yaml` pin 1.1.1 | 保持同源：同数据、同划分、同种子编号，超参照抄，仅 `random_seed` 取种子号 | **一致**：逐种子与官方 `report.json` 最大偏差 2.6e-9（california）/ 0（churn）；15 种子均值 0.429420±0.001219 / 0.858167±0.001718 与论文 0.4294±0.0012 / 0.8582±0.0017 吻合。本机 churn 墙钟耗时远慢于官方记录，仅记录、不参与成本比较 | `third_party/tabr_catboost/`、`results/raw/catboost__*.json`、`scripts/run_catboost.py` |
+| 编号 | 归类 | 维度 | 论文 / 官方 | 本复现 | 差异原因 | 对结论的影响 | 证据 |
+|---|---|---|---|---|---|---|---|
+| D1 | 实验设置 | 数据集数量 | 主基准 40+ 个（附录 E Table 18） | **2 个**：`california`（回归）、`churn`（二分类） | CPU-only，单数据集 15 种子即 20 小时量级（见 D5） | 结论普适性受限：只能证明机制在两个异质任务上方向一致，不能声称"全基准复现" | `REPRODUCTION.md` §6 耗时表 |
+| D2 | 实验设置 | 基线范围 | DL 基线 10+ 个 + GBDT 3 个（CatBoost/XGBoost/LightGBM） | **MLP（k=1）**、**MLP×5 独立深集成**、**CatBoost（GBDT）**，均 15 种子实测 | 上游 `exp/` 无 GBDT 实现；但论文附录 D.17 指出 GBDT 结果复用于同团队的 `tabular-dl-tabr` 仓库，照搬其 `exp/catboost_/<ds>/2-evaluation/*.toml` 即可同源复跑 | 三族基线：可判定"优于同 backbone MLP"、"逼近 5 模型集成"与"与 GBDT 竞争（CatBoost）"三条；**XGBoost/LightGBM 与其余 DL 基线仍未复现**，主张 C 只覆盖 CatBoost | `results/raw/catboost__*.json`、`third_party/tabr_catboost/` |
+| D3 | 实现细节 | torch 版本 | `2.0.1` + CUDA 11.8 | **`2.5.1`+cpu** | 2.0.1 在 Windows 下 `torch.save` 传反斜杠绝对路径报 `Parent directory does not exist`，checkpoint 存不下来（已做对照：换正斜杠即通过，排除中文路径） | 训练轨迹可能微差（随机数生成与算子实现），表现为早停步数不同（见 D9）；模型结构与超参未变 | `docs/environment.md` §六 |
+| D4 | 实现细节 | 环境构建方式 | `paper/environment.yaml`（Linux + CUDA 的 conda 全量导出） | pip 安装等价依赖 | 该 yaml 含 `cuda-*`、`ld_impl_linux-64`、`pytorch-cuda`，Windows 无法创建 | 无：numpy/pandas/scipy/sklearn/delu/rtdl_* 版本逐项对齐官方 pin | `docs/environment.md` §二 版本对照表 |
+| D5 | 实验设置 | 硬件 | 论文使用 GPU（A100 级） | **CPU-only**（i7-13700H） | 本机无 NVIDIA 独显、无 CUDA | 步速低约 2 个数量级：k=32 约 0.27–0.39 s/步；但早停由**验证集指标**触发，收敛判据不变，不改变方法等价性 | `docs/environment.md` §七 |
+| D6 | 实现细节 | 混合精度 | GPU 下 `amp = true` 生效 | **自动关闭** | 上游代码 `amp_enabled` 依赖 `torch.cuda.is_available()`，CPU 下为 False | 数值精度高于论文（fp32 vs 混合精度），梯度舍入不同，**种子级无法逐位复现**，只保证"同流程、同统计结论" | 同上 §六.4 |
+| D7 | 实验设置 | 调参协议（用哪份配置） | 100 / 50 / 25 trials（按数据集分组） | 复用作者已调好的配置（california：lr=8.72e-4、wd=0.0378、dropout=0.208；churn：lr=7.09e-4、wd=0） | CPU 无法承担 100 trials × 15 种子 | 不检验"调参协议本身"的稳健性；但**剥离了调参差异**，比较的是同一配置下模型结构的效果，对该主张更纯粹 | `configs/e3_tabm_*/seed*.toml` |
+| D8 | 实验设置 | 随机种子 | 多数数据集 15 个，报 mean±std（附录 D.2） | **15 个（seed 0–14）**，同口径 | — | **一致**：且与作者公开的 15 份结果逐种子对应，可配对比较 | `results/raw/*.json` |
+| D9 | 实现细节 | 早停步数 | churn seed0：best_step 475 | churn seed0：best_step **550** | D3/D5/D6 导致训练轨迹不同 | 分数差 +0.0010（0.8595 vs 0.8585）；参数量 194,112 与官方**完全相同**，说明结构无误、差异只来自训练过程 | `results/raw/tabm__churn.json` |
+| D10 | 实现细节 | 数据获取 | HuggingFace 官方 | `hf-mirror.com` 镜像 | 官方域名在测试网络不可达 | **不构成版本差异**：文件 1,034,147,840 字节、SHA-256 与 HF LFS oid 逐字符一致 | `data/README.md` |
+| D11 | 实现细节 | 配置改写 | 作者 `0-evaluation/*.toml` | 只改顶格 `seed`（消融时改 `[model].k`），其余逐字节不变 | 让"除种子外与官方一致"可被审计 | **一致**（这是可复现性的核心保证） | `configs/README.md`、`tests/test_experiments.py` |
+| D12 | 方法 | 指标口径 | california RMSE↓、churn Accuracy↑；上游 score = −RMSE / accuracy | 同 | — | **一致**：E1 用独立实现复算——california 的 RMSE 与官方 `report.json` 最大偏差 1.6e-08；churn 的 accuracy 与官方**完全相等**（差 0，整数标签等值比较） | `results/raw/e1_data_check__california.json`、`__churn.json` |
+| D13 | 实验设置 | 划分与预处理 | 上游固定划分，`noisy-quantile` 仅在训练集 fit | 同（未改数据代码） | — | **一致**：california 13,209/3,303/4,128、churn 6,400/1,600/2,000；跨划分重复行 0；3 处 `.fit()` 全部只喂 train | 同上 |
+| D14 | 实验设置 | 时间成本报告 | 论文未报告 CPU 端到端时间 | 补充实测（单种子分钟级、15 种子 20 小时级） | CPU 复现的必要补充信息 | 属增量信息，不构成与原论文的冲突 | `docs/environment.md` §七 |
+| D15 | 实现细节 | E1 指标复算的对照运行目录 | 官方 `exp/` 下带 `predictions.npz` 的运行目录 | 本仓库 `runs/<tag>/seed0`（同样含 `report.json` + `predictions.npz`） | 上游 `.gitignore` 含 `**/exp/**/*.*`，发布的仓库里 `exp/` 下没有任何预测文件，官方运行目录无法直接用于复算 | **不影响核验效力**：复算对象是我们按官方配置跑出的预测，且报告分数与 `runs/*/report.json` 同源，等于顺带证明了"我们产出的分数"与"独立实现的指标"一致 | `scripts/e1_data_check.py` 注释、`results/raw/e1_data_check__*.json` |
+| D16 | 实现细节 | CatBoost 的配置来源与版本 | 论文 Table 18 的 CatBoost 数值由作者复用 Gorishniy et al. (2024)（附录 D.17） | 照搬 `tabular-dl-tabr` 的 `exp/catboost_/<ds>/2-evaluation/0..14.toml`（15 种子）在本机重跑；本机 catboost 1.2.10，官方 `environment.yaml` pin 1.1.1 | 保持同源：同数据、同划分、同种子编号，超参照抄，仅 `random_seed` 取种子号 | **一致**：逐种子与官方 `report.json` 最大偏差 2.6e-9（california）/ 0（churn）；15 种子均值 0.429420±0.001219 / 0.858167±0.001718 与论文 0.4294±0.0012 / 0.8582±0.0017 吻合。本机 churn 墙钟耗时远慢于官方记录，仅记录、不参与成本比较 | `third_party/tabr_catboost/`、`results/raw/catboost__*.json`、`scripts/run_catboost.py` |
+| D17 | 实验设置 | 调参阶段本身 | 作者用 Optuna TPE 搜索最优超参，迭代预算按数据集分组 100 / 50 / 25 trials | **该环节未跑**：直接取作者搜索结果的最终配置 | CPU 上单次评估即小时级，100 trials × 15 种子不可行。D7 记录的是"用了哪份配置"，本条记录"调参环节在本次复现中不存在" | 不能检验作者超参是否对该数据集最优、是否对验证集过拟合；"优于 MLP"不受影响（两模型同配置、同预算、同种子），但"调参公平性"只能靠"配置同源"而非"重新搜索"来保证 | issue #15、`configs/e3_tabm_*/`、`REPRODUCTION.md` §6 |
+| D18 | 实现细节 | CPU 亲和性绑定 | 论文未涉及（GPU 训练，无此问题） | `run_eval.py` / `run_catboost.py` 新增 `TABM_CPU_AFFINITY_MASK`，Windows 下绑 8 个 P 核（`0xFFF`），掩码写入结果 JSON | i7-13700H 为 6P+8E 混合架构，Windows 在用户活跃时把训练线程迁到能效核，实测同一颗种子由 12.4 s/轮退化到 47 s/轮（约 4 倍） | **不影响任何数值**：绑核前后同种子同配置的分数逐位相同（已做对照）；只影响墙钟时间，因此耗时类比较必须在同一掩码下测量才可比 | issue #13、`docs/environment.md` §六.6、`results/raw/tabm__*__timing.json` 的 `cpu_affinity_mask` |
+| D19 | 实验设置 | 成本比的度量口径 | 论文主张"接近单模型成本"（GPU、子模型批次化） | 实测（CPU、同一掩码 0xFFF）：california TabM k=32 ÷ 单 MLP = **145×**，÷ MLP×5 集成 = **29×**；churn 分别为 **2.7×** 与 **0.55×** | 成本比的分母选择直接改变结论方向；CPU 上"k 个子模型批次化"未带来相对单模型的算力收益 | **结论必须带条件**：只成立"参数效率（参数量仅 +34%）、算力不省"，且必须写明对比基线；不能照抄论文"接近单模型成本"的表述 | `results/raw/*__timing.json`、报告 §5.3 |
+| D20 | 方法 | 架构 / 损失 / 优化器 / k 机制 | 论文 §3：k 个子模型共享 backbone、各自轻量 adapter，输出平均 | **未修改**上游 `model.py`，k 在 `[model].k` 中设定，损失与优化器沿用官方 | — | **一致**：参数量与官方逐位相同（california k=1/8/32：326,809 / 352,072 / 438,688；churn：116,178 / 133,776 / 194,112），配置除 `seed`（消融时加 `k`）外逐字节不变 | `docs/paper-card.md`、`tests/test_experiments.py` |
 
 ## 二、一句话总结（答辩可用）
 
-> 我们的复现与原论文在**数据、划分、预处理、配置、指标、种子数**六个维度上完全一致，
-> 差异集中在**硬件与运行环境**（CPU 替代 GPU、torch 2.0.1→2.5.1、AMP 自动关闭）和
-> **规模缩减**（2 个数据集、基线为 MLP、MLP×5 与 CatBoost），
+> 我们的复现与原论文在**方法（架构、损失、优化器、k 机制）**、**数据、划分、预处理、
+> 配置、指标、种子数**七个维度上完全一致，
+> 差异集中在**硬件与运行环境**（CPU 替代 GPU、torch 2.0.1→2.5.1、AMP 自动关闭、CPU 绑核）
+> 和**规模缩减**（2 个数据集、基线为 MLP、MLP×5 与 CatBoost、调参阶段未重跑），
 > 因此我们主张的是"**机制方向与相对排序可复现**"，而不是"绝对数值逐位一致"。
 
 ## 三、差异对结论的限制（写进报告"局限"一节）
@@ -37,4 +45,5 @@
 1. **不能声称全面复现**：2/40+ 数据集，且都是中小规模表格任务。
 2. **与 GBDT 的竞争关系只验证到 CatBoost**：已补测 CatBoost（california TabM 输、churn TabM 胜，方向与 Table 18 一致）；XGBoost / LightGBM 与其余 DL 基线未复现，不能据此推广到"所有 GBDT"。
 3. **数值不可逐位复现（TabM/MLP）**：无 CUDA，AMP 关闭，torch 版本不同，仅保证"同流程同统计结论"（CatBoost 不受此影响，逐种子与官方一致）。
-4. **调参协议未复现**：复用作者配置，未重跑 100 trials（`churn` 若补跑需约 4 小时）。
+4. **调参阶段未复现**（D17）：复用作者配置，未重跑 100 trials（`churn` 若补跑需约 4 小时）；"调参公平"由配置同源保证，不由重新搜索保证。
+5. **成本结论依赖基线选择**（D19）：同一份耗时数据，对单 MLP 是 145× / 2.7×，对 5 成员集成是 29× / 0.55×；引用任何成本比都必须同时给出分母，否则不可解释。
