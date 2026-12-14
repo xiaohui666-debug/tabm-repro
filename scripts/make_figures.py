@@ -67,13 +67,20 @@ def to_report_scale(dataset: str, score: float) -> float:
 
 
 def load_repro() -> dict[str, dict[str, Any]]:
-    """读取我们自己的汇总 JSON，键为 ``<model>__<dataset>``。"""
+    """读取我们自己的汇总 JSON，键取**文件名主干**。
+
+    不能用 ``<model>__<dataset>`` 作键：``tabm__california.json``、
+    ``tabm__california__k1.json``、``tabm__california__timing.json`` 三者的
+    ``model``/``dataset`` 字段完全相同，用字段拼键会互相覆盖，导致主结果被
+    消融或集成结果顶掉。文件名主干天然唯一，且与 ``--tag`` 一一对应。
+    """
     out: dict[str, dict[str, Any]] = {}
     for path in sorted(RAW.glob("*.json")):
         data = json.loads(path.read_text(encoding="utf-8"))
         if "mean" not in data or "dataset" not in data:
             continue  # 跳过 E1 等非实验汇总
-        out[f"{data['model']}__{data['dataset']}"] = data
+        # 集成的产物是 <model>_ensemble__<dataset>，图里统一叫 <model>_ens5__
+        out[path.stem.replace("_ensemble__", "_ens5__")] = data
     return out
 
 
@@ -169,11 +176,13 @@ def fig_main(repro: dict[str, dict[str, Any]]) -> Path | None:
 def fig_pairing(repro: dict[str, dict[str, Any]]) -> Path | None:
     """图 2：同种子配对——复现 vs 作者公开结果，点应落在 y=x 附近。"""
     pairs: list[tuple[str, list[float], list[float]]] = []
-    for key, summary in sorted(repro.items()):
-        model, dataset = key.split("__", 1)
-        if model != "tabm":
+    for dataset in DATASETS:
+        # 只认主结果文件 tabm__<dataset>；k=1/8、timing 等混跑批次的种子集不同，
+        # 与官方 0-evaluation 的 15 个种子不能逐号配对，必须排除。
+        summary = repro.get(f"tabm__{dataset}")
+        if summary is None:
             continue
-        official = load_official(dataset, model)
+        official = load_official(dataset, "tabm")
         ours = {int(s): float(v) for s, v in summary["scores"].items()}
         common = sorted(set(ours) & set(official))
         if len(common) < 2:
@@ -219,29 +228,42 @@ def fig_pairing(repro: dict[str, dict[str, Any]]) -> Path | None:
 
 
 def fig_cost(repro: dict[str, dict[str, Any]]) -> Path | None:
-    """图 3：参数效率——参数量与单次训练耗时的关系（主张 B 的量化依据）。"""
+    """图 3：参数效率——参数量与**单次**训练耗时的关系（主张 B 的量化依据）。
+
+    只取同一绑核条件（``cpu_affinity_mask`` 已记录）的批次：早期未绑核的
+    california 15 种子被 E 核拖慢，混进来会把耗时放大 40%，不可比。
+    各批次种子数不同（2/5/10），故耗时统一换算成「分钟/种子」。
+    """
     points: list[tuple[str, int, float]] = []
     for key, summary in sorted(repro.items()):
-        seconds = summary.get("wall_seconds_total") or 0
-        if seconds <= 0:
+        if not summary.get("cpu_affinity_mask"):
+            continue  # 只比较同掩码条件
+        seconds = summary.get("wall_seconds_total")
+        seeds = summary.get("n")
+        params = summary.get("n_parameters")
+        if not seconds or not seeds or not params:
             continue
-        points.append((key, int(summary["n_parameters"]), seconds / 60.0))
+        points.append((key, int(params), seconds / seeds / 60.0))
 
     if len(points) < 2:
-        print("[skip] fig3：需要 ≥2 条带耗时记录的实验（run_eval 尚未记录 wall time）")
+        print("[skip] fig3：需要 ≥2 条同掩码且含耗时/参数量的实验")
         return None
 
     fig, ax = plt.subplots(figsize=(5.6, 4.2))
     for key, params, minutes in points:
-        model, dataset = key.split("__", 1)
+        parts = key.split("__")
+        model = parts[0]
+        label = parts[1] + ("-" + "-".join(parts[2:]) if len(parts) > 2 else "")
         ax.scatter(params, minutes, s=70, color=COLORS.get(model, "#666666"))
         ax.annotate(
-            f"{model}/{dataset}",
+            f"{model}/{label}",
             (params, minutes),
             textcoords="offset points",
             xytext=(6, 6),
             fontsize=8,
         )
+    ax.set_xscale("log")
+    ax.set_yscale("log")  # 耗时跨 0.4–60 分钟两个数量级，线性轴会把低端点压在一起
     ax.set_xlabel("参数量")
     ax.set_ylabel("单次训练耗时（分钟）")
     ax.set_title("参数效率：参数量 vs 训练耗时")

@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import subprocess
 import sys
 import time
@@ -27,6 +28,43 @@ from tabm_repro.experiments import rewrite_config, summarize_reports
 REPO = Path(__file__).resolve().parents[1]
 PAPER = REPO / "third_party" / "tabm" / "paper"
 RAW = REPO / "results" / "raw"
+
+
+def apply_cpu_affinity() -> int | None:
+    """把本进程绑到指定逻辑核集合，子进程会自动继承。
+
+    背景（本机实测，见 docs/environment.md）：i7-13700H 是 6P+8E 混合架构。
+    Windows 调度器在用户活跃时会把后台训练线程迁到能效核（E 核），单核性能
+    约为 P 核的 1/4，实测同一个种子从 12.4 秒/轮退化到 47 秒/轮。绑核后恢复。
+
+    这只影响墙钟时间，不影响任何数值结果；但会让"TabM 与单模型成本相当"
+    这类耗时结论失真，所以三种模型必须以同一掩码测量，掩码会写进汇总 JSON。
+
+    掩码由环境变量 ``TABM_CPU_AFFINITY_MASK`` 给出，支持 ``0xFFF`` / ``4095``；
+    未设置或非 Windows 平台时不做任何事，返回 None。
+    """
+    raw = os.environ.get("TABM_CPU_AFFINITY_MASK")
+    if not raw or sys.platform != "win32":
+        return None
+    try:
+        mask = int(raw, 0)
+    except ValueError:
+        print(f"[WARN] TABM_CPU_AFFINITY_MASK 无法解析为整数：{raw}")
+        return None
+
+    import ctypes
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    # 必须显式声明原型：默认 restype 是 32 位 int，会截断 64 位进程句柄，
+    # 导致 SetProcessAffinityMask 返回 ERROR_INVALID_HANDLE(6)。
+    kernel32.GetCurrentProcess.restype = ctypes.c_void_p
+    kernel32.SetProcessAffinityMask.argtypes = [ctypes.c_void_p, ctypes.c_size_t]
+    kernel32.SetProcessAffinityMask.restype = ctypes.c_int
+    handle = kernel32.GetCurrentProcess()
+    if not kernel32.SetProcessAffinityMask(handle, mask):
+        print(f"[WARN] 设置亲和性失败：{ctypes.get_last_error()}")
+        return None
+    return mask
 
 
 def parse_seeds(text: str) -> list[int]:
@@ -74,6 +112,9 @@ def main() -> int:
         return 1
 
     seeds = parse_seeds(args.seeds)
+    affinity_mask = apply_cpu_affinity()
+    if affinity_mask is not None:
+        print(f"[INFO] CPU 亲和性掩码 0x{affinity_mask:X}（子进程继承）", flush=True)
     run_root = PAPER / "runs" / tag
     cfg_dir = run_root / "configs"
     cfg_dir.mkdir(parents=True, exist_ok=True)
@@ -182,6 +223,9 @@ def main() -> int:
             },
             "wall_seconds_total": total,
             "wall_seconds": wall,
+            "cpu_affinity_mask": (
+                f"0x{affinity_mask:X}" if affinity_mask is not None else None
+            ),
         }
     )
     out_json.write_text(

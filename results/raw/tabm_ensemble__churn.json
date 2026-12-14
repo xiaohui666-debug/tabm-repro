@@ -1,0 +1,84 @@
+{
+ "dataset": "churn",
+ "model": "tabm",
+ "metric": "accuracy",
+ "higher_is_better": true,
+ "ensemble_size": 5,
+ "seeds": [
+  0,
+  1,
+  2,
+  3,
+  4,
+  5,
+  6,
+  7,
+  8,
+  9,
+  10,
+  11,
+  12,
+  13,
+  14
+ ],
+ "n": 3,
+ "mean": 0.8601666666666667,
+ "std": 0.001527525231651948,
+ "min": 0.8585,
+ "max": 0.8615,
+ "scores": {
+  "0": 0.8585,
+  "1": 0.8605,
+  "2": 0.8615
+ },
+ "groups": {
+  "0": {
+   "members": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "test": {
+    "accuracy": 0.8585,
+    "cross-entropy": 0.33972340402549556,
+    "roc-auc": 0.8586429264395365,
+    "score": 0.8585
+   }
+  },
+  "1": {
+   "members": [
+    5,
+    6,
+    7,
+    8,
+    9
+   ],
+   "test": {
+    "accuracy": 0.8605,
+    "cross-entropy": 0.3385965751944909,
+    "roc-auc": 0.8600588261605211,
+    "score": 0.8605
+   }
+  },
+  "2": {
+   "members": [
+    10,
+    11,
+    12,
+    13,
+    14
+   ],
+   "test": {
+    "accuracy": 0.8615,
+    "cross-entropy": 0.33817898416173087,
+    "roc-auc": 0.8605755215924709,
+    "score": 0.8615
+   }
+  }
+ },
+ "source": "从 bin/model.py 写出的 predictions.npz 取平均，未重新训练",
+ "n_parameters_per_member": 194112,
+ "n_parameters_total": 970560
+}

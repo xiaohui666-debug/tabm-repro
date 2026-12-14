@@ -1,0 +1,31 @@
+{
+  "n": 2,
+  "mean": 0.8554999999999999,
+  "std": 0.006363961030678933,
+  "min": 0.851,
+  "max": 0.86,
+  "scores": {
+    "0": 0.851,
+    "1": 0.86
+  },
+  "n_parameters": 2845570,
+  "best_step_median": 200.0,
+  "tag": "mlp__churn__timing",
+  "dataset": "churn",
+  "model": "mlp",
+  "k": null,
+  "seeds": [
+    0,
+    1
+  ],
+  "upstream": {
+    "path": "third_party/tabm",
+    "source_config": "exp/mlp/churn/0-evaluation"
+  },
+  "wall_seconds_total": 81.1,
+  "wall_seconds": {
+    "0": 40.3,
+    "1": 40.8
+  },
+  "cpu_affinity_mask": "0xFFF"
+}
