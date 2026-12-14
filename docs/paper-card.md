@@ -19,7 +19,7 @@
 | 数据 | 78 个数据集打包为 `data.tar`（HF `rototoHF/tabm-data`），SHA-256 `d8038250…485d` | `paper/data` |
 | 论文主表 | 附录 E **Table 18**（分 Single model / Ensemble 两列展开每个数据集） | 附录 E |
 | 对照数值（本复现对标） | california：MLP 0.4948±0.0058、**TabM 0.4414±0.0012**、CatBoost 0.4294±0.0012；churn：MLP 0.8553±0.0029、**TabM 0.8605±0.0016**、CatBoost 0.8582±0.0017 | Table 18 |
-| 重要限度 | TabM 在 california **输给** CatBoost/XGBoost/LightGBM，在 churn 与 XGBoost 持平 | Table 18 |
+| 重要限度 | TabM 在 california **输给** CatBoost/XGBoost/LightGBM，在 churn 与 XGBoost 持平；本复现已补测 CatBoost，复现了该方向（california 0/15 种子胜，churn 14/15 胜） | Table 18、`results/raw/catboost__*.json` |
 | 随机性 | 多数数据集 15 个种子，报 mean ± std | 附录 D.2 |
 | 调参预算 | (A) 100 / (B) 50 / (C) 25 trials | 附录 D.1 |
 
@@ -56,7 +56,7 @@ flowchart TD
 | A | TabM 显著优于**同 backbone 的普通 MLP** | 同数据集、同一套官方调参配置，TabM(k=32) 与 MLP 各 15 个同号种子，逐种子配对 | california：0.4414 vs 0.4931，**15/15 全胜**，配对差 +0.0517，t=45.9，RMSE 低 10.48%；churn：0.8613 vs 0.8552，**15/15 全胜**，t=8.0 → `results/raw/tabm__*.json`、`mlp__*.json` | **已完成，支持** |
 | B1 | 参数量**远小于** k 个独立 MLP | 参数量对照（同配置只改 k）+ 与"32×MLP"的总参数比较 | TabM k=32 为 438,688（california）/ 194,112（churn）；32 个独立 MLP 为 1,457,696 / 91,058,240，即 TabM 只占 **31% / 0.21%** | **已完成，支持** |
 | B2 | 训练**时间**接近单模型 | 同一 CPU 亲和性掩码下实测每种子训练耗时 | california 59.6 min vs MLP 0.41 min（**≈145×**）；churn 1.85 min vs 0.68 min（**≈2.7×**） | **已完成，不支持**（时间并不接近，详见差异 D15） |
-| C | TabM 与 GBDT **竞争**（california 输、churn 持平） | 需同数据集 CatBoost/XGBoost 复跑 | **无实测**：上游 `exp/` 不含 GBDT 实现，自实现会引入非同源调参 | 未独立验证，仅引用论文数值（差异 D2） |
+| C | TabM 与 GBDT **竞争**（california 输、churn 持平） | 同数据集 CatBoost 复跑（照搬 `tabular-dl-tabr` 官方配置，15 种子） | california：TabM 0.4414 vs CatBoost 0.4294，**0/15 种子胜**（t=38.4）；churn：0.8613 vs 0.8582，**14/15 胜**（t=5.70）→ `results/raw/catboost__*.json` | **已完成，支持**（方向与 Table 18 一致；XGBoost/LightGBM 未测） |
 | D | k 越大越好，但**收益递减** | k ∈ {1, 8, 32} 消融（固定其余超参） | california：k=1 0.4943 → k=8 0.4579 → k=32 0.4414，**5/5 种子严格单调**，k1→k8 降低 0.0365、k8→k32 再降 0.0158（收益递减成立）；churn：0.8535 → 0.8607 → 0.8613，10/10 单调，但 k=8 后只 +0.0001（**饱和**） | **已完成，支持（饱和点随数据集不同）** |
 | E | 多个预测"单独弱、集体强" | k=1 时 TabM 退化为单模型，与 MLP 直接比较 | california k=1 0.4943 ≈ MLP 0.4936（差 0.0008，噪声内）；k 提到 32 后变为 0.4414 | **已完成，支持（本复现补充的证据）** |
 

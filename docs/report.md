@@ -10,17 +10,19 @@
 核心主张是：一个 MLP backbone 配合 k 个共享参数的子模型（每个子模型只带一套轻量 adapter），
 能在一次训练、一次前向内模仿 k 个模型的集成。我们在 Windows 11 + **CPU-only** 环境下，用上游
 固定 commit `b53fd7cf` 的官方配置，在 `california`（回归，RMSE）与 `churn`（二分类，Accuracy）
-两个数据集上各跑 15 个随机种子（seed 0–14，与作者同编号），并以同 backbone 的普通 MLP 与
-MLP×5 独立深度集成为基线，通过逐种子配对、k ∈ {1, 8, 32} 消融与同条件计时检验上述主张。
+两个数据集上各跑 15 个随机种子（seed 0–14，与作者同编号），并以同 backbone 的普通 MLP、
+MLP×5 独立深度集成与 CatBoost（GBDT）为基线，通过逐种子配对、k ∈ {1, 8, 32} 消融与同条件计时
+检验上述主张。
 结果显示：TabM(k=32) 在 california 上 RMSE 为 **0.4414 ± 0.0011**（论文 0.4414 ± 0.0012），
 比 MLP 的 0.4931 低 **10.48%**，15 个配对 **全部胜出**（t = 45.9）；churn 上 Accuracy 为
 **0.8613 ± 0.0013**（论文 0.8605 ± 0.0016），比 MLP 高 0.0061，同样 15/15 全胜。k 消融显示
 把 k 降到 1 时 TabM 退化为普通 MLP（california 0.4943 vs MLP 0.4936），说明增益确实来自
 隐式集成本身而非 backbone 或调参。与原文相比，数值整体落在 1σ 内，差异集中在运行环境
 （CPU、torch 2.5.1、AMP 自动关闭）导致的最优步数偏移。需要明确的是：**参数量结论成立、
-时间成本结论不成立**——k=32 在 california 上的训练耗时约为 MLP 的 145 倍；而「与 GBDT 竞争」
-一条因缺少同源 GBDT 实现未做独立验证，仅引用论文数值。项目局限为仅 2 个数据集（论文 40+）
-与调参阶段未重跑。
+时间成本结论不成立**——k=32 在 california 上的训练耗时约为 MLP 的 145 倍；「与 GBDT 竞争」
+一条补做了 CatBoost 实测（照搬 `tabular-dl-tabr` 的官方配置）：california 上 TabM（0.4414）输给
+CatBoost（0.4294），churn 上 TabM（0.8613）略胜 CatBoost（0.8582），方向与论文 Table 18 一致。
+项目局限为仅 2 个数据集（论文 40+）与调参阶段未重跑。
 
 ## 1 引言
 
@@ -98,6 +100,8 @@ k 路并行的随机训练。
 TabM（0.4414±0.0012）；在 churn 上 TabM（0.8605±0.0016）与 XGBoost 基本持平。也就是说，
 **论文本身没有主张「深度模型全面击败 GBDT」**，它主张的是「显著优于 MLP 等深度基线，并与
 GBDT 处于同一竞争区间」。复现若把目标设成「打败 GBDT」，就是在复现一个论文没说过的话。
+本项目仍补做了 CatBoost 实测（§4.5）：california 上 TabM（0.4414）**输给** CatBoost（0.4294），
+churn 上 TabM（0.8613）**略胜** CatBoost（0.8582），方向与 Table 18 一致。
 
 ### 2.3 与相近方法的区别
 
@@ -158,8 +162,9 @@ TabM 把集成做进了单次前向。
 | 内存 / 磁盘 | 16 GB / NVMe SSD |
 | Python | 3.10.22（conda 环境 `tabm`） |
 | 深度学习框架 | PyTorch 2.5.1+cpu |
-| 关键依赖 | numpy 1.26.3、pandas 2.1.1、scikit-learn 1.3.1、scipy 1.11.3、delu 0.0.25、rtdl_num_embeddings 0.0.11、optuna 3.3.0 |
+| 关键依赖 | numpy 1.26.3、pandas 2.1.1、scikit-learn 1.3.1、scipy 1.11.3、delu 0.0.25、rtdl_num_embeddings 0.0.11、optuna 3.3.0、catboost 1.2.10（仅 CatBoost 基线） |
 | 上游代码 | `yandex-research/tabm`，commit `b53fd7cf2d9be2d66b918ca6cf66e0365e4ce11c`（Apache-2.0） |
+| 基线配置来源 | `yandex-research/tabular-dl-tabr` 的 `exp/catboost_/<ds>/2-evaluation/*.toml`（论文附录 D.17 所指） |
 | 加速设置 | AMP 在 CPU 下由上游逻辑自动关闭（`torch.cuda.is_available()` 为 False） |
 
 ### 3.3 数据与核验
@@ -195,23 +200,29 @@ TabM 把集成做进了单次前向。
 
 ### 3.4 基线与配置
 
-表 3  三种配置的关键超参（均取自上游官方文件，仅改 `seed`，消融时再改 `k`）
+表 3  四种配置的关键超参（均取自官方文件，仅改 `seed`，消融时再改 `k`）
 
-| 项 | TabM (k=32) | MLP（官方调参） | MLP×5 集成 |
-|---|---|---|---|
-| 来源 | `exp/tabm/<ds>/0-evaluation/0.toml` | `exp/mlp/<ds>/0-evaluation/0.toml` | 5 个 MLP 的预测平均 |
-| california 结构 | 3 个 block，d_block 512，k=32，dropout 0.208 | 2 个 block，d_block 208，`arch_type=plain` | 同 MLP 成员 |
-| churn 结构 | 4 个 block，d_block 192，k=32，dropout 0 | 6 个 block，d_block 752，dropout 0 | 同 MLP 成员 |
-| 参数量 | 438,688 / 194,112 | 45,553 / 2,845,570 | 同 MLP（×5 份） |
-| 优化器与学习率 | AdamW，lr 8.72e-4 / 7.09e-4 | 同左 | 同左 |
-| 早停 | patience 16，按验证集 score 取最优 | 同左 | — |
-| 种子 | 0–14（15 个） | 0–14（15 个） | 每组 5 个成员，3 组 |
+| 项 | TabM (k=32) | MLP（官方调参） | MLP×5 集成 | CatBoost（官方调参） |
+|---|---|---|---|---|
+| 来源 | `exp/tabm/<ds>/0-evaluation/0.toml` | `exp/mlp/<ds>/0-evaluation/0.toml` | 5 个 MLP 的预测平均 | `tabular-dl-tabr` 的 `exp/catboost_/<ds>/2-evaluation/0.toml` |
+| california 结构 | 3 个 block，d_block 512，k=32，dropout 0.208 | 2 个 block，d_block 208，`arch_type=plain` | 同 MLP 成员 | depth 8，4000 iter，lr 0.0342，l2 1.65，bagging_temperature 0.674 |
+| churn 结构 | 4 个 block，d_block 192，k=32，dropout 0 | 6 个 block，d_block 752，dropout 0 | 同 MLP 成员 | depth 8，4000 iter，lr 0.0378，l2 7.44，bagging_temperature 0.447 |
+| 参数量 | 438,688 / 194,112 | 45,553 / 2,845,570 | 同 MLP（×5 份） | —（树模型，按论文口径不报参数量） |
+| 优化器与学习率 | AdamW，lr 8.72e-4 / 7.09e-4 | 同左 | 同左 | CatBoost 内置梯度提升，lr 0.0342 / 0.0378 |
+| 早停 | patience 16，按验证集 score 取最优 | 同左 | — | early_stopping_rounds 200，od_pval 0.001 |
+| 种子 | 0–14（15 个） | 0–14（15 个） | 每组 5 个成员，3 组 | 0–14（15 个） |
 
-两点必须说明。**其一，我们没有重跑调参**：直接采用作者 100 次 TPE 搜索得到的最优配置。
-理由是复现的目标是对齐 Table 18 的数值，若自己重调一套配置，比较对象就变了；代价是「调参
-协议本身」未被独立验证，这一条已写入差异表（D7）。**其二，第二个基线是 MLP×5 集成而非
-GBDT**：上游仓库不含 GBDT 实现，自行实现会引入「非同源调参」的不公平因素，因此把 CatBoost
-降级为引用论文数值（D2）。
+两点必须说明。**其一，我们没有重跑调参**：TabM 与 MLP 直接采用作者 100 次 TPE 搜索得到的最优
+配置；CatBoost 直接采用 `tabular-dl-tabr` 官方 `2-evaluation` 中已调好的配置，只把顶格 `seed`
+改成 0–14。理由是复现的目标是对齐 Table 18 的数值，若自己重调一套配置，比较对象就变了；代价
+是「调参协议本身」未被独立验证，这一条已写入差异表（D7）。**其二，第三个基线 CatBoost 与论文
+同源**：论文附录 D.17 说明 Table 18 的 GBDT 结果复用于同一团队的 `tabular-dl-tabr` 仓库；我们
+把该仓库 `exp/catboost_/<ds>/2-evaluation/0..14.toml` 的配置原样搬到本机重跑（15 种子、同一
+划分、`random_seed` 取种子号，`scripts/run_catboost.py`），得到与官方 `report.json` 逐种子最大
+偏差 2.6e-9（california）与 0（churn）的结果——这是**同源复现**，不是自造一个 CatBoost。由此
+本项目有两个异族基线（神经网络 MLP 与树模型 CatBoost），再加 MLP×5 集成作为「深度集成」参照
+（D2、D16）。本机 `catboost` 1.2.10 与官方 `environment.yaml` pin 的 1.1.1 相差一个小版本，
+逐种子偏差在 1e-9 量级，可忽略。
 
 ### 3.5 实验协议
 
@@ -226,17 +237,22 @@ GBDT**：上游仓库不含 GBDT 实现，自行实现会引入「非同源调�
   并把掩码写进结果 JSON，确保「耗时可比」。
 - **复跑方式**：`scripts/run_eval.py --dataset <ds> --model <mlp|tabm> --seeds 0-14 --resume`，
   脚本只改写配置顶格的 `seed`（消融时改 `[model].k`），其余内容逐字节不变。
+- **基线复跑（CatBoost）**：`scripts/run_catboost.py --dataset <ds> --seeds 0-14`，读取
+  `third_party/tabr_catboost/<ds>/<seed>.toml`（官方 `2-evaluation` 原文件，15 个种子）。
+- **CatBoost 计时只记录、不参与成本对照**：本机 CatBoost 墙钟耗时明显高于官方记录（churn 每
+  种子约 40–150 s，官方 `report.json` 记 2 s），而 TabM/MLP 的计时是同一掩码下的同条件批次，
+  两者不可比，§5.3 的成本表仍只放 TabM 与 MLP。
 
 ### 3.6 与原文的差异
 
-完整差异表见 `docs/differences.md`（15 条），要点如下。
+完整差异表见 `docs/differences.md`（16 条，含新增的 D16），要点如下。
 
 表 4  主要差异（摘录）
 
 | 维度 | 论文 / 官方 | 本复现 | 原因 | 对结论的影响 |
 |---|---|---|---|---|
 | 数据集数量 | 40+ | 2 个（california、churn） | CPU-only，单配置 15 种子即 17.5 小时量级 | 只能证明机制在两异质任务上方向一致，不能外推到全基准 |
-| 基线 | DL 基线 10+ 个 + GBDT 3 个 | MLP、MLP×5（均为实测） | 上游无 GBDT 实现 | 主张 C 未独立验证 |
+| 基线 | DL 基线 10+ 个 + GBDT 3 个 | MLP、MLP×5、CatBoost（均为实测） | 上游无 GBDT 实现；CatBoost 配置取自原论文所复用的 `tabular-dl-tabr` 仓库 | 主张 C 已由 CatBoost 独立判定（california 输、churn 胜）；XGBoost/LightGBM 未测 |
 | 硬件 | GPU（A100 级） | CPU-only（i7-13700H） | 本机无独显 | 步速慢约两个数量级；早停判据不变 |
 | 混合精度 | AMP 生效 | 自动关闭（上游逻辑） | `torch.cuda.is_available()` 为 False | 数值精度更高，种子级无法逐位复现 |
 | torch 版本 | 2.0.1 | 2.5.1+cpu | 2.0.1 在 Windows 下 `torch.save` 传反斜杠绝对路径报 `Parent directory does not exist`，checkpoint 存不下来 | 训练轨迹微差，早停步数不同，结构与超参不变 |
@@ -258,11 +274,14 @@ GBDT**：上游仓库不含 GBDT 实现，自行实现会引入「非同源调�
 | california（RMSE ↓） | **TabM (k=32)** | **0.4414 ± 0.0011** | 0.4414 ± 0.0012 | −0.0000 |
 | california（RMSE ↓） | MLP | 0.4931 ± 0.0048 | 0.4948 ± 0.0058 | −0.0017 |
 | california（RMSE ↓） | MLP×5 集成 | 0.4863 ± 0.0006 | 0.4880（作者发布） | −0.0017 |
+| california（RMSE ↓） | CatBoost（GBDT） | 0.4294 ± 0.0012 | 0.4294 ± 0.0012 | 0.0000 |
 | churn（Accuracy ↑） | **TabM (k=32)** | **0.8613 ± 0.0013** | 0.8605 ± 0.0016 | +0.0008 |
 | churn（Accuracy ↑） | MLP | 0.8552 ± 0.0025 | 0.8553 ± 0.0029 | −0.0001 |
 | churn（Accuracy ↑） | MLP×5 集成 | 0.8573 ± 0.0028 | 0.8582（作者发布） | −0.0009 |
+| churn（Accuracy ↑） | CatBoost（GBDT） | 0.8582 ± 0.0017 | 0.8582 ± 0.0017 | 0.0000 |
 
-四行主结果全部落在论文值 **1 个标准差以内**；更关键的是两个数据集的标准差量级也与论文一致
+八行主结果全部落在论文值 **1 个标准差以内**；CatBoost 两行与论文值几乎逐位重合（逐种子最大
+偏差 2.6e-9 / 0，见 §4.3 与 §4.5）。更关键的是两个数据集的标准差量级也与论文一致
 （如 california TabM 0.0011 vs 0.0012），说明随机性水平对得上，而不是碰巧凑出一个好均值。
 
 ![图 2  三种模型的本复现值与论文参照（虚线为 Table 18）](results/figures/fig1_main_scores.png)
@@ -300,6 +319,28 @@ p < 0.001 ✅。**主张 A 成立**：在同一套配置、同一划分、仅改
 是 TabM k=32（19.4 万）的 14.6 倍，却被反超 0.6 个百分点；而 california 的官方 MLP 只有
 4.6 万参数，比 TabM 小一个数量级，仍被拉开 10.5%。两种容量关系下的结论方向一致，说明这不是
 「参数量优势」造成的，而是集成机制造成的。
+
+### 4.5 主张 C 的判定：与 CatBoost 的逐种子配对
+
+CatBoost 使用同一批种子、同一份划分，因此同样可以逐种子配对比较：
+
+表 6b  TabM / MLP 与 CatBoost 的逐种子配对（15 个种子）
+
+| 数据集 | 对比 | 均值差 | 胜出种子数 | 配对 t | 结论 |
+|---|---|---|---|---|---|
+| california（RMSE ↓） | TabM − CatBoost | +0.0120（TabM 更差） | TabM 胜 **0/15** | 38.4 | **TabM 输给 CatBoost**，与 Table 18 一致 |
+| california（RMSE ↓） | MLP − CatBoost | +0.0637（MLP 更差） | MLP 胜 **0/15** | 56.3 | MLP 也输，且差距更大 |
+| churn（Accuracy ↑） | TabM − CatBoost | +0.0032（TabM 更好） | TabM 胜 **14/15** | 5.70 | **TabM 略胜 CatBoost**，与 Table 18 一致 |
+| churn（Accuracy ↑） | MLP − CatBoost | −0.0029（MLP 更差） | MLP 胜 **3/15** | −3.48 | MLP 输给 CatBoost |
+
+判定：**主张 C 成立（有条件）**——「在部分数据集上与 GBDT 竞争，但并非全面超越」。california
+上 CatBoost 0.4294 不仅赢 TabM（0.4414），且 15 个种子全胜（差 0.012，约为 TabM 种子标准差的
+11 倍，不是随机波动）；churn 上 TabM 0.8613 反超 CatBoost 0.8582，14/15 种子胜出。两个数据集
+方向相反，恰好对应论文「与 GBDT 处于同一竞争区间、各有所长」的表述，而非「DL 全面击败 GBDT」
+或反之。
+
+需要说明边界：Table 18 中 california 更强的 TabR（0.4030）、MNCA（0.4239）、XGBoost（0.4327）、
+LightGBM（0.4352）本项目均未复现，主张 C 只覆盖 CatBoost 一个 GBDT 实现与两个数据集。
 
 ## 5 深入分析与可选扩展
 
@@ -419,8 +460,9 @@ test 分数从来不回落，才是需要警惕的信号**——那往往意味�
 ### 6.2 适用边界
 
 结论对以下情形**有证据支持**：中等规模表格数据（万级样本）、回归与二分类、单机 CPU 环境、
-官方配置不变、种子数 ≥ 5。对以下情形**没有证据**：多分类与 ROC-AUC 指标（TabReD 那 8 个数据集）、
-超大规模数据、GBDT 对比、GPU 下的绝对耗时。
+官方配置不变、种子数 ≥ 5、与 CatBoost 这一 GBDT 实现的对照。对以下情形**没有证据**：多分类与
+ROC-AUC 指标（TabReD 那 8 个数据集）、超大规模数据、XGBoost/LightGBM 等其余 GBDT 实现、GPU 下
+的绝对耗时。
 
 ### 6.3 失败经验（对复跑者最有用的部分）
 
@@ -435,23 +477,27 @@ test 分数从来不回落，才是需要警惕的信号**——那往往意味�
 4. **不要盲目多进程**：4 进程并行时每个进程默认开满 20 个 OMP 线程，80 线程争抢 20 核，吞吐
    只提升 1.18 倍。正确做法是限线程（`OMP_NUM_THREADS=1`）后再并行。
 
-### 6.4 关于「没做 GBDT」的方法论取舍
+### 6.4 关于 GBDT 基线的补做记录
 
-审阅时最可能被问到的一点是：既然论文的重点之一是「深度模型能否与 GBDT 竞争」，为什么不补一个
-CatBoost 实测？我们的判断是**不做比如做更有说服力**，理由有三条：
+审阅时一定会问：论文的核心语境之一是「深度模型能否与 GBDT 竞争」，你的 GBDT 在哪？原方案曾
+打算不补，复核指导书与论文附录后改为补做——过程与结果如实记录如下。
 
-1. **上游没有 GBDT 实现，做出来也不同源**。论文 Table 18 的 CatBoost 数值来自作者自己的调参
-   与训练脚本，那些脚本未随仓库发布。自己用 `catboost` 默认或自调参数训一个，得到的数字与
-   论文值之间会同时混入「实现差异」与「调参差异」，无法归因。
-2. **复现的目标是可归因的对照，不是数量堆砌**。本项目所有比较都在「同一份数据、同一套流程、
-   同一个种子编号」下完成，因此每一个差值都能指向单一变量。引入一个不同源的基线会破坏这一性质。
-3. **代价与收益不对称**。补 CatBoost 大约需要 1 小时机器时间，它能证明的只有「TabM 在 california
-   上仍输给 CatBoost」——而这正是论文自己写明的结论。花一小时去复现一个已知的、且不利于主方法
-   的数字，收益在于诚实，但边际信息量很低；我们选择在报告中明确写「未独立验证、仅引用」来代替。
-
-如果后续要把这条补齐，正确做法是：在**同一划分**上跑 CatBoost，固定随机种子，用与论文相同的
-调参预算，并在报告中同时给出「与论文值的偏差」——即把它当作一次独立的基线复现，而不是当作
-「打败/被打败」的叙材料。
+1. **为什么补**：指导书「完整复现的标准配置」写明「1 项主张 + **至少两个基线** + 3 个种子 +
+   1 项深入分析 + 1 套可复跑提交包」，等级量规中「良好 80–89」要求「主方法两个基线完整」。
+   原先记的第二个基线 MLP×5 与 MLP 同 backbone、同实现，属同一族；补一个异族基线（GBDT）才算数。
+2. **为什么能同源**：论文附录 D.17 写明，Table 18 的 CatBoost/XGBoost/LightGBM 结果直接复用于
+   同一团队的 `yandex-research/tabular-dl-tabr` 仓库，配置与结果均公开。我们只取该仓库
+   `exp/catboost_/<ds>/2-evaluation/0..14.toml` 的配置原样复跑，不引入自调参数。
+3. **怎么做的**：`scripts/run_catboost.py` 按官方 `bin/catboost_.py` 的流程实现（`merge_num_bin`、
+   回归 `y_policy="standard"`、`cat_features`、`[model]` 全键照抄、`random_seed` 取种子号），先跑
+   seed 0 对官方 `report.json`（0.4304132753 → 本机 0.4304132778，差 2.5e-9），再跑满 15 种子。
+4. **结果**：california 0.429420±0.001219（官方 0.429420±0.001219，论文 0.4294±0.0012）；churn
+   0.858167±0.001718（官方 0.858167±0.001718，论文 0.8582±0.0017），逐种子最大偏差 2.6e-9 / 0。
+5. **改变了什么**：主张 C 从「仅引用论文数值」变为「独立判定」（§4.5），并如实写进报告：**california
+   上 TabM 输给 CatBoost（0/15 种子胜）**，churn 上 TabM 略胜（14/15）。表里因此多了一行对主
+   方法不利的结果——这是诚实的价格，不是缺陷。
+6. **仍未做**：XGBoost、LightGBM 与其余 10+ 个 DL 基线未复现；调参协议未重跑（仍复用官方配置）；
+   CatBoost 在本机 churn 的墙钟耗时（约 40–150 s/种子）远慢于官方记录的 2 s，故不进入 §5.3 成本表。
 
 ## 7 结论
 
@@ -463,8 +509,10 @@ CatBoost 实测？我们的判断是**不做比如做更有说服力**，理由�
   到 32 仍在涨；churn 上 k=8 即饱和（0.8607 → 0.8608）。收益递减成立，饱和点随指标粒度变化。
 - **RQ3（成本）**：**一半成立**。参数维度成立——TabM k=32 只用 32 个独立 MLP 的 31%（california）
   与 0.21%（churn）；时间维度**不成立**——california 上约为 MLP 的 145 倍，churn 上约 2.7 倍。
-- **RQ4（偏差）**：可解释。四行主结果均在论文 1σ 内，偏差来自环境（CPU、torch 版本、AMP 关闭）
+- **RQ4（偏差）**：可解释。八行主结果均在论文 1σ 内，偏差来自环境（CPU、torch 版本、AMP 关闭）
   造成的训练轨迹差异，表现为早停步数不同，而参数量与结构逐位一致。
+- **主张 C（与 GBDT 的关系）**：成立且有条件。补做 CatBoost 实测后：california 上 TabM 0.4414
+  输给 CatBoost 0.4294（0/15 种子胜），churn 上 0.8613 胜 0.8582（14/15），方向与 Table 18 一致。
 
 一句话总结：**TabM 用「参数几乎不涨」的代价换来了稳定的集成收益，代价是训练时间随 k 线性上升；
 它优于的是普通 MLP 与「同等规模的独立集成」，而不是单个轻量 MLP 的训练成本。**
@@ -512,11 +560,15 @@ python scripts/run_eval.py --dataset churn      --model mlp  --seeds 0-14
 python scripts/run_eval.py --dataset california --model tabm --seeds 0-4 --k 1 --tag tabm__california__k1
 python scripts/run_eval.py --dataset california --model tabm --seeds 0-4 --k 8 --tag tabm__california__k8
 
-# 3. 显式集成（读取已保存的 predictions.npz，不重新训练）
+# 3. CatBoost 基线（GBDT，官方 tabular-dl-tabr 配置，15 种子）
+python scripts/run_catboost.py --dataset california --seeds 0-14
+python scripts/run_catboost.py --dataset churn      --seeds 0-14
+
+# 4. 显式集成（读取已保存的 predictions.npz，不重新训练）
 python scripts/make_ensemble.py --dataset california --ensemble-size 5
 python scripts/make_ensemble.py --dataset churn      --ensemble-size 5
 
-# 4. 出图
+# 5. 出图
 python scripts/make_flowchart.py && python scripts/make_figures.py
 ```
 
@@ -526,6 +578,8 @@ python scripts/make_flowchart.py && python scripts/make_figures.py
 |---|---|
 | `results/raw/tabm__california.json` / `tabm__churn.json` | 主方法 15 种子逐项分数、参数量、best_step |
 | `results/raw/mlp__california.json` / `mlp__churn.json` | 基线 1（同 backbone MLP）15 种子 |
+| `results/raw/catboost__california.json` / `catboost__churn.json` | 基线 2（CatBoost / GBDT，官方 `tabular-dl-tabr` 配置）15 种子 |
+| `third_party/tabr_catboost/<ds>/*.toml` / `*.report.json` | 官方 CatBoost 配置（15 种子）与官方逐种子结果（对照用） |
 | `results/raw/mlp_ensemble__*.json` / `tabm_ensemble__*.json` | 显式 5 成员集成（3 组） |
 | `results/raw/tabm__*__k1/k8.json` | k 消融（california 5 种子、churn 10 种子） |
 | `results/raw/*__timing.json` | 同掩码计时批次（含 `cpu_affinity_mask`） |
