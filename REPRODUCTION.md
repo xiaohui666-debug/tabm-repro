@@ -4,6 +4,8 @@
 > 不含任何"我的电脑能跑"的隐性前提：所有路径相对仓库根，所有版本显式声明。
 
 - 上游代码：`yandex-research/tabm` @ `b53fd7cf2d9be2d66b918ca6cf66e0365e4ce11c`（Apache-2.0）
+- 基线配置来源：`yandex-research/tabular-dl-tabr` 的 `exp/catboost_/<ds>/2-evaluation/*.toml`
+  （论文附录 D.17 指明 CatBoost 结果来源）
 - 论文：*TabM: Advancing Tabular Deep Learning with Parameter-Efficient Ensembling*（ICLR 2025）
 - 对照口径：论文附录 E **Table 18 "Single model" 列**
 
@@ -24,6 +26,7 @@ conda create -y -n tabm python=3.10 pip
 conda activate tabm
 pip install -e ".[dev]"          # 测试与代码质量工具
 pip install -e ".[train]"        # torch 2.5.1+cpu 与上游依赖
+pip install -e ".[baseline]"     # catboost 1.2.10，仅 CatBoost 基线需要
 pip install matplotlib           # 仅生成图表需要
 ```
 
@@ -47,7 +50,7 @@ python scripts/fetch_upstream.py          # 按固定 commit 检出到 third_par
 
 ```bash
 ruff format --check . && ruff check .
-pytest -q                                  # 21 个用例，合成数据，无需真实数据集
+pytest -q                                  # 31 个用例，合成数据，无需真实数据集
 ```
 
 CI（`.github/workflows/ci.yml`）在 push 到 main 与 PR 时跑同一组命令，Python 3.10/3.11 双矩阵。
@@ -102,6 +105,20 @@ python scripts/run_eval.py --dataset churn      --model mlp  --seeds 0-14
 
 **实测耗时（CPU）**：churn 单种子约 172 s；california k=32 约 58–85 分钟/种子，
 15 种子约 20 小时。california 是唯一关键路径，必须夜间连续跑。
+
+### 6.1 CatBoost 基线（GBDT，E2 第二个基线族）
+
+官方配置在 `third_party/tabr_catboost/<ds>/{0..14}.toml`（从 `tabular-dl-tabr` 的
+`exp/catboost_/<ds>/2-evaluation/` 原样下载，15 种子 × 2 数据集；测试用），只读不改：
+
+```bash
+python scripts/run_catboost.py --dataset california --seeds 0-14   # 约 6.5 分钟
+python scripts/run_catboost.py --dataset churn      --seeds 0-14   # 约 17–18 分钟
+```
+
+输出写 `results/raw/catboost__<ds>.json`。与官方 `report.json` 的逐种子最大偏差：
+california 2.6e-9、churn 0；15 种子均值 0.429420±0.001219 / 0.858167±0.001718。
+`TABM_CPU_AFFINITY_MASK=0xFFF` 同样生效（本机 E 核降速见差异表）。
 
 ## 7. 出图
 

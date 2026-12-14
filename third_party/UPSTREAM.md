@@ -36,3 +36,13 @@ Windows 兼容打补丁），必须在此处逐条记录：改了哪个文件、
 上游 `paper/environment.yaml` 为 Linux + CUDA 的 conda 导出，且 pin 了
 `torch==2.0.1`。该版本在 Windows 下无法以反斜杠绝对路径保存 checkpoint
 （已做对照实验确认），故本机改用 `torch==2.5.1+cpu`，详见 `docs/environment.md`。
+
+## CatBoost 基线配置（`third_party/tabr_catboost/`）
+
+| 项 | 值 |
+|---|---|
+| 来源仓库 | https://github.com/yandex-research/tabular-dl-tabr |
+| 许可证 | Apache-2.0 |
+| 内容 | `california/` 与 `churn/` 各 15 个种子的 `2-evaluation/<seed>.toml` 与对应的 `report.json` |
+| 用途 | 论文附录 D.17 说明 Table 18 的 GBDT 结果复用于该仓库；本项目照搬 toml 在本机复跑（`scripts/run_catboost.py`），`report.json` 仅用于逐种子对照 |
+| 修改 | **无**：原样下载，未改一行 |
