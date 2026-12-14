@@ -49,10 +49,10 @@ def convert(md_text: str) -> str:
     html = html.replace("<td ", f"<td {cell} ").replace("<td>", f"<td {cell}>")
     html = html.replace("<th ", f"<th {head} ").replace("<th>", f"<th {head}>")
 
-    # 图片：相对路 → 绝对路，限定宽度；紧随其后的说明文字已由 md 的图题承担
+    # 图片：相对路（相对 md 文件所在目录，与 GitHub 渲染一致）→ 绝对路，限定宽度
     def fix_img(m: re.Match) -> str:
         alt, src = m.group(1), m.group(2)
-        path = (REPO / src).resolve()
+        path = (SRC.parent / src).resolve()
         return (
             f'<img src="{path.as_posix()}" alt="{alt}" width="{IMG_W}"/>'
             f'<p class="caption">{alt}</p>'

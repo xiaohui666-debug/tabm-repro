@@ -84,7 +84,7 @@ k 路并行的随机训练。
 
 方法流程图见图 1。
 
-![图 1  TabM 的数据流与训练/推理差异（自绘）](results/figures/fig0_pipeline.png)
+![图 1  TabM 的数据流与训练/推理差异（自绘）](../results/figures/fig0_pipeline.png)
 
 ### 2.2 论文的主要主张
 
@@ -245,7 +245,7 @@ TabM 把集成做进了单次前向。
 
 ### 3.6 与原文的差异
 
-完整差异表见 `docs/differences.md`（16 条，含新增的 D16），要点如下。
+完整差异表见 `docs/differences.md`（20 条，按"方法 / 实现细节 / 实验设置"三栏归类），要点如下。
 
 表 4  主要差异（摘录）
 
@@ -284,7 +284,7 @@ TabM 把集成做进了单次前向。
 偏差 2.6e-9 / 0，见 §4.3 与 §4.5）。更关键的是两个数据集的标准差量级也与论文一致
 （如 california TabM 0.0011 vs 0.0012），说明随机性水平对得上，而不是碰巧凑出一个好均值。
 
-![图 2  三种模型的本复现值与论文参照（虚线为 Table 18）](results/figures/fig1_main_scores.png)
+![图 2  三种模型的本复现值与论文参照（虚线为 Table 18）](../results/figures/fig1_main_scores.png)
 
 ### 4.2 逐种子配对
 
@@ -297,7 +297,7 @@ TabM 把集成做进了单次前向。
 | california | +0.0517（MLP − TabM，RMSE） | TabM 更好 | **15 / 15** | 45.90 | 10.48% | MLP 是 TabM 的 4.5 倍 |
 | churn | +0.0061（TabM − MLP，Accuracy） | TabM 更好 | **15 / 15** | 8.00 | +0.61 个百分点 | MLP 是 TabM 的 2.0 倍 |
 
-![图 3  同种子配对散点（点越贴近虚线，复现越接近作者结果）](results/figures/fig2_seed_pairing.png)
+![图 3  同种子配对散点（点越贴近虚线，复现越接近作者结果）](../results/figures/fig2_seed_pairing.png)
 
 两个信息值得单独指出。第一，**30 个配对里没有一例反转**，这不是均值碰巧领先，而是逐样本稳定
 领先。第二，**TabM 的种子间波动显著更小**：california 上 MLP 的标准差是 TabM 的 4.5 倍，churn
@@ -399,7 +399,7 @@ LightGBM（0.4352）本项目均未复现，主张 C 只覆盖 CatBoost 一个 G
 | TabM k=8 | 352,072 / 133,776 | 8.92 分钟 | 0.41 分钟 |
 | TabM k=32 | 438,688 / 194,112 | **59.60 分钟** | **1.85 分钟** |
 
-![图 4  参数效率：参数量与单次训练耗时（双对数）](results/figures/fig3_cost.png)
+![图 4  参数效率：参数量与单次训练耗时（双对数）](../results/figures/fig3_cost.png)
 
 结论必须分两个方向说：
 
