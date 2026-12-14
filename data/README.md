@@ -47,6 +47,27 @@ tar -xf ../tabm/paper/local/data.tar -C ../tabm/paper/data
 > 早期文档曾写"16,512 训练样本"，那是对 20,640 按 80/20 切分的估算，并非
 > 上游实际划分；以本节的 13,209 / 3,303 / 4,128 为准。
 
+## 数据卡（指导书 §4.4 六项）
+
+下表数值除注明外，均由 E1 实测（`results/raw/e1_data_check__*.json`）或上游 `info.json`
+直接读出，不引用论文表格，可逐项复核。
+
+| 应记录项 | `california` | `churn` |
+|---|---|---|
+| **名称 / 上游 id** | California Housing / `california--default` | Churn Modelling / `churn--default` |
+| **来源** | TabM 论文配套数据包 `https://huggingface.co/datasets/rototoHF/tabm-data`；原始出处为 1990 年美国人口普查区块聚合的 California Housing（StatLib 发布，Pace & Barry, 1997） | 同一数据包；上游命名为 Churn Modelling，原始表 10,000 行（银行客户流失） |
+| **来源链接与下载日期** | `data.tar` 于 **2026-12-13 18:25** 取得，1,034,147,840 B，SHA-256 `d8038250…485d`（见上节） | 同左（两数据集同处一个 tar 包） |
+| **许可** | 数据经上游数据包分发；上游仓库 `yandex-research/tabm` 的 Apache-2.0 **只覆盖代码，不自动覆盖数据**；本项目不再分发数据本体，只记录获取方式与哈希 | 同左 |
+| **规模** | 20,640 条 × 8 数值特征（无类别列、无二值列）；train/val/test = 13,209 / 3,303 / 4,128 | 10,000 条 × 11 特征 = 7 数值 + 1 类别（`Geography`，3 类：France / Germany / Spain）+ 3 二值；6,400 / 1,600 / 2,000 |
+| **任务 / 标签分布** | 回归；y ∈ [0.150, 5.000]，mean 2.069（20,640 条合并统计） | 二分类；正类率 train 0.2037（1,304/6,400）/ val 0.2037（326/1,600）/ test 0.2035（407/2,000），三划分均衡 |
+| **划分与固定索引位置** | 上游固定顺序切分，无随机打乱；索引即 `X_num_{train,val,test}.npy` 的行序，各划分规模记录在 `info.json` 的 `train_size` / `val_size` / `test_size` | 同左（`X_num` / `X_cat` / `X_bin` / `Y` 四个数组按同一行序切分） |
+| **预处理** | 未预先标准化（原始量纲，`AveOccup` 最大 35,682）；建模时 `num_policy="noisy-quantile"`，即 `QuantileTransformer(output_distribution='normal')` 叠加按种子的 1e-5 抖动；**只在 train 上 `fit`** | 数值列同上；类别列保留原始字符串，`cat_policy="ordinal"` 序数编码并只在 train 上 `fit`；val/test 中不存在的类别映射到新索引（实测：两划分均无未见类别） |
+| **质量检查** | NaN **0**（185,760 个元素全查）；跨划分重复行 **0**（train–test / train–val / val–test）；异常值未删除、未裁剪，按原始量纲保留 | NaN **0**（120,000 个元素全查）；跨划分重复行 **0**（按数值列哈希，属泄漏检测上界）；类别与二值列未参与哈希，见报告 §6 局限 |
+| **个人敏感信息** | 无：区块级聚合统计，不含个人标识 | 无直接标识符；原始表的编号 / 姓名类列未进入上游的 11 列特征 |
+
+> 上游 `lib/data.py` 对 NaN 的兜底做法是填 0（代码注释自述为 "quick hack"）；本项目两个数据集
+> NaN 均为 0，该分支未触发，不影响任何结果。
+
 ## 小样例
 
 单元测试与 CI 使用合成数据（`numpy` 随机生成），不需要真实数据，
