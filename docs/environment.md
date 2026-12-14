@@ -32,6 +32,7 @@
 | optuna | 3.3.0 | 3.3.0 | ✅ |
 | tensorboard | 2.15.2 | 2.15.2 | ✅ |
 | torch | **2.5.1+cpu** | 2.0.1 + CUDA 11.8 | ❌ 已替换，原因见第六节 |
+| catboost | **1.2.10** | 1.1.1（`tabular-dl-tabr/environment.yaml`，仅 CatBoost 基线） | ⚠️ 小版本差；逐种子与官方最大偏差 2.6e-9（见差异表 D16） |
 
 完整依赖快照见 `logs/env-freeze-2026-12-13.txt`（65 个包）。
 
@@ -105,6 +106,11 @@ python bin/model.py exp/debug/0.toml --force
    进程继承，掩码同时写入汇总 JSON 的 `cpu_affinity_mask` 字段备查。
    **只影响墙钟时间，不影响任何数值结果**；但耗时类结论（如"TabM 与单模型
    成本相当"）必须在同一掩码下测量才可比。
+7. **CatBoost 版本 1.2.10（官方 1.1.1）**：仅 E2 的 CatBoost 基线使用。照搬
+   `tabular-dl-tabr` 的 `exp/catboost_/<ds>/2-evaluation/*.toml` 在本机重跑后，
+   逐种子与官方 `report.json` 最大偏差 california 2.6e-9、churn 0，可视为等价；
+   详见差异表 D16。本机 churn 的墙钟耗时（约 40–150 s/种子）远慢于官方记录的
+   2 s，故只记录、不参与成本对照。
 
 ## 七、对选题审批表资源估计的修正
 

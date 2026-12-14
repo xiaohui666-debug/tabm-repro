@@ -67,7 +67,7 @@ python scripts/e1_data_check.py \
 |---|---|
 | 从零复现一遍（含全部命令与耗时） | `REPRODUCTION.md` |
 | 环境版本、数据哈希、冒烟记录 | `docs/environment.md` |
-| 与论文的 14 条差异及影响 | `docs/differences.md` |
+| 与论文的 16 条差异及影响 | `docs/differences.md` |
 | 论文事实卡、方法流程图、主张—证据映射 | `docs/paper-card.md` |
 | 报告正文工作稿 | `docs/report.md` |
 | 代码/数据/AI 使用声明 | `DECLARATION.md` |
@@ -79,10 +79,10 @@ python scripts/e1_data_check.py \
 | G1 | 论文选题审批 | 审批表已备，待签字 |
 | G2 | 环境贯通 + 冒烟 | **已完成**：CPU 23.8 s 跑通全链路 |
 | E1 | 数据与指标核验 | **已完成**：划分/泄漏/预处理/口径四项核验通过 |
-| E2 | 基线（MLP / MLP×5 集成） | 配置已入库（`configs/e2_mlp_*`），待跑；MLP×5 依赖 MLP 的预测产物 |
-| E3 | 主方法 + 15 种子 | **进行中**：`churn` seed0 已验证（0.8595 vs 官方 0.8585），`california` 15 种子队列运行中 |
-| E4 | 深入分析（k 的敏感性 / 效率） | 待 E3 完成；脚本已支持 `--k` 直接改消融参数 |
-| E5 | 扩展（可选） | 未启动 |
+| E2 | 基线（MLP / MLP×5 集成 / CatBoost） | **已完成**：MLP 15 种子；MLP×5 复用预测平均；CatBoost 照搬 `tabular-dl-tabr` 配置 15 种子，逐种子与官方一致（差 ≤2.6e-9） |
+| E3 | 主方法 15 种子 | **已完成**：`california` 0.4414±0.0011、`churn` 0.8613±0.0013，均在论文 1σ 内，与 MLP 配对 15/15 全胜 |
+| E4 | 深入分析（k 的敏感性 / 效率 / 稳定性） | **已完成**：k∈{1,8,32} 消融、同掩码成本表、参数效率与标准差分析 |
+| E5 | 扩展（可选） | 未启动（候选：XGBoost/LightGBM 基线、更多数据集） |
 
 冒烟基线（`california`，1,281 参数，337 epoch）：
 

@@ -33,6 +33,11 @@ dev = [
     "pytest>=8.0",
     "ruff>=0.6",
 ]
+# 仅 CatBoost 基线（E2）需要；官方 tabular-dl-tabr 环境 pin 为 1.1.1，
+# 本机装 1.2.10，逐种子与官方结果最大偏差 2.6e-9（见差异表 D16）
+baseline = [
+    "catboost==1.2.10",
+]
 
 [tool.setuptools.packages.find]
 where = ["src"]
