@@ -47,6 +47,38 @@ python scripts/e1_data_check.py \
 结果写入 `results/raw/e1_data_check__<dataset>.json`，两个数据集互不覆盖。
 任何一项失败都会打印 `FAIL` 并返回 1，可直接接进 CI 或作为闸门检查。
 
+## 主要结果与指标口径
+
+对标口径为论文附录 E **Table 18 的 "Single model" 列**（对应上游 `exp/<model>/<ds>/0-evaluation`）。
+每个配置跑 **15 个随机种子（seed 0–14）**，报 **mean ± std（样本标准差，`ddof=1`）**，
+保留全部种子、不筛种子、不取最好的一次。
+
+| 指标 | 定义 | 计算对象 | 方向 |
+|---|---|---|---|
+| `california` RMSE | `sqrt(mean((y − ŷ)²))`，在**反标准化后的原始量纲**上计算 | 4,128 条 test | 越低越好 |
+| `churn` Accuracy | 先把概率按上游口径还原成标签（二分类 `round`、多分类 `argmax`），再算判对比例 | 2,000 条 test | 越高越好 |
+
+> 上游 `report.json` 中回归的 `score = −RMSE`（越大越好），与本表的 RMSE 互为相反数。
+> 本仓库的 `src/tabm_repro/metrics.py` 是**独立实现**（不 import 上游指标代码），
+> E1 用它与官方 `report.json` 逐划分对照：`california` 最大偏差 **1.6e-08**（float32 精度量级），
+> `churn` **完全相等**（差 0，整数标签等值比较）。
+
+主结果（15 种子，本项目实测）：
+
+| 数据集 | 指标 | MLP | **TabM (k=32)** | CatBoost（GBDT） | MLP×5 集成 | 论文 Table 18 |
+|---|---|---|---|---|---|---|
+| `california` | RMSE ↓ | 0.493143 ± 0.004815 | **0.441448 ± 0.001072** | 0.429420 ± 0.001219 | 0.486254 ± 0.000550 | TabM 0.4414 ± 0.0012 / MLP 0.4948 ± 0.0058 / CatBoost 0.4294 ± 0.0012 |
+| `churn` | Accuracy ↑ | 0.855233 ± 0.002506 | **0.861333 ± 0.001277** | 0.858167 ± 0.001718 | 0.857333 ± 0.002843 | TabM 0.8605 ± 0.0016 / MLP 0.8553 ± 0.0029 / CatBoost 0.8582 ± 0.0017 |
+
+- **配对检验（同种子）**：`california` TabM 优于 MLP **15/15**（RMSE 降 10.48%，配对 t=45.9）；
+  `churn` **15/15**（t=8.0）。四行主结果均落在论文值 1σ 内。
+- **k 消融**：`california` k=1/8/32 → 0.494340 / 0.457852 / 0.441448（单调改善）；
+  `churn` k=1/8/32 → 0.853450 / 0.860700 / 0.861333（k=8 已接近饱和）。
+- **与 CatBoost 的关系**：`california` TabM 输给 CatBoost（0.4414 vs 0.4294）、`churn` 略胜
+  （0.8613 vs 0.8582），方向与论文一致——论文本身并未主张"击败 GBDT"。
+- 逐种子数值见 [`results/raw/`](results/raw/)，图表见 [`results/figures/`](results/figures/)，
+  完整差异见 [`docs/differences.md`](docs/differences.md)。
+
 ## 目录结构
 
 | 路径 | 内容 |
@@ -54,7 +86,7 @@ python scripts/e1_data_check.py \
 | `src/tabm_repro/` | 复现胶水代码：配置解析、指标独立实现、实验编排纯函数 |
 | `tests/` | 单元测试（合成数据，CI 依赖，31 个用例） |
 | `configs/` | 各阶段正式实验的完整参数，由 `scripts/export_configs.py` 生成，见 `configs/README.md` |
-| `scripts/` | `fetch_upstream.py` 取上游、`e1_data_check.py` 数据核验、`export_configs.py` 导出配置、`run_eval.py` 批量跑种子、`make_figures.py` 出图 |
+| `scripts/` | `fetch_upstream.py` 取上游、`e1_data_check.py` 数据核验、`export_configs.py` 导出配置、`run_eval.py` 批量跑种子、`run_catboost.py` CatBoost 基线、`make_ensemble.py` 显式集成、`make_figures.py` 出图 |
 | `data/` | **仅**数据说明与校验信息，不含数据本体 |
 | `results/raw/` | 原始指标表与日志（小文本可入库，checkpoint 与预测不入库） |
 | `results/figures/` | 由 `make_figures.py` 生成，不手改 |
@@ -65,12 +97,13 @@ python scripts/e1_data_check.py \
 
 | 想了解什么 | 看哪里 |
 |---|---|
-| 从零复现一遍（含全部命令与耗时） | `REPRODUCTION.md` |
-| 环境版本、数据哈希、冒烟记录 | `docs/environment.md` |
-| 与论文的 16 条差异及影响 | `docs/differences.md` |
-| 论文事实卡、方法流程图、主张—证据映射 | `docs/paper-card.md` |
-| 报告正文工作稿 | `docs/report.md` |
-| 代码/数据/AI 使用声明 | `DECLARATION.md` |
+| 从零复现一遍（含全部命令与耗时） | [`REPRODUCTION.md`](REPRODUCTION.md) |
+| 环境版本、数据哈希、冒烟记录 | [`docs/environment.md`](docs/environment.md) |
+| 与论文的 20 条差异及影响 | [`docs/differences.md`](docs/differences.md) |
+| 论文事实卡、方法流程图、主张—证据映射 | [`docs/paper-card.md`](docs/paper-card.md) |
+| 报告正文工作稿 | [`docs/report.md`](docs/report.md) |
+| 数据来源、哈希与划分口径 | [`data/README.md`](data/README.md) |
+| 代码/数据/AI 使用声明 | [`DECLARATION.md`](DECLARATION.md) |
 
 ## 复现进度
 
@@ -99,12 +132,44 @@ score = −RMSE，故 test RMSE ≈ 0.548。
 - **固定数据**：数据按 SHA-256 校验后使用，哈希见 `data/README.md`。
 - **固定种子**：每个实验配置写明种子，结果保留全部种子而非最好的一次。
 - **诚实记录**：与上游的任何偏差（依赖版本、缩放配置、数据集数量）都写入
-  `docs/环境清单.md` 与差异表，不静默处理。
+  [`docs/environment.md`](docs/environment.md) 与 [`docs/differences.md`](docs/differences.md)，
+  不静默处理。
 
 ## 引用与许可
 
 本项目代码采用 Apache-2.0（见 `LICENSE`）。上游 TabM 亦为 Apache-2.0，
 来源与引用见 `third_party/UPSTREAM.md`。若使用本项目，请同时引用原论文。
+
+## 团队分工与贡献说明
+
+本项目为**个人项目（1 人）**，没有团队成员分工；为避免"口头说明"，按**环节**列出责任与
+可核对的证据（issue、PR、提交、标签）：
+
+| 环节 | 承担人 | 具体工作 | 证据 |
+|---|---|---|---|
+| 选题与合规决策 | 邓晓慧 | 选定 TabM 复现、确定对标口径（Table 18 "Single model" 列）、审批表填写与送签 | issue [#6](https://github.com/xiaohui666-debug/tabm-repro/issues/6)–[#9](https://github.com/xiaohui666-debug/tabm-repro/issues/9)、[`docs/paper-card.md`](docs/paper-card.md) |
+| 环境贯通与数据核验 | 邓晓慧（AI 助手协助编码，见 [`DECLARATION.md`](DECLARATION.md) §四） | Windows + CPU 依赖适配、冒烟、E1 四项核验 | issue [#6](https://github.com/xiaohui666-debug/tabm-repro/issues/6) / [#7](https://github.com/xiaohui666-debug/tabm-repro/issues/7)，PR [#1](https://github.com/xiaohui666-debug/tabm-repro/pull/1) / [#2](https://github.com/xiaohui666-debug/tabm-repro/pull/2) / [#4](https://github.com/xiaohui666-debug/tabm-repro/pull/4) |
+| 实验编排与执行 | 邓晓慧（同上） | 15 种子主结果、k 消融、MLP / MLP×5 / CatBoost 基线、计时批次 | issue [#8](https://github.com/xiaohui666-debug/tabm-repro/issues/8) / [#10](https://github.com/xiaohui666-debug/tabm-repro/issues/10) / [#11](https://github.com/xiaohui666-debug/tabm-repro/issues/11)，PR [#3](https://github.com/xiaohui666-debug/tabm-repro/pull/3) / [#16](https://github.com/xiaohui666-debug/tabm-repro/pull/16) / [#17](https://github.com/xiaohui666-debug/tabm-repro/pull/17)，[`results/raw/`](results/raw/) |
+| 结果分析与文档 | 邓晓慧（AI 助手起草，作者核对数字后定稿） | 配对检验、差异诊断、报告与 Word 定稿 | issue [#9](https://github.com/xiaohui666-debug/tabm-repro/issues/9) / [#12](https://github.com/xiaohui666-debug/tabm-repro/issues/12) / [#13](https://github.com/xiaohui666-debug/tabm-repro/issues/13)，PR [#5](https://github.com/xiaohui666-debug/tabm-repro/pull/5)，[`docs/report.md`](docs/report.md) |
+| 合并与版本冻结 | 邓晓慧 | 审阅并合并 PR、处理 CI、打标签 | issue [#14](https://github.com/xiaohui666-debug/tabm-repro/issues/14)，标签 `v1.0.0`、`v1.1.0`，CI `quality (3.10)` / `quality (3.11)` |
+
+协作流程（规范 §12.7.3）：**先建 issue**（目标、验收条件、负责人）→ 从最新 `main` 拉分支 →
+小步提交 → PR 正文关联 issue（`Closes #NN`）→ 合并后打标签冻结交付版本。工作项与证据的对应：
+
+| 工作项 | issue | PR / 标签 |
+|---|---|---|
+| 环境贯通与冒烟证据归档 | #6 | PR #1 |
+| E1 数据与指标核验（含分类指标） | #7 | PR #2、#4、#16 |
+| E2/E3 多种子批量评估 | #8 | PR #3、#16 |
+| 交付文档补齐与数字修正 | #9 | PR #5、#16、#17 |
+| 第二基线：CatBoost | #10 | PR #17 |
+| MLP×5 深度集成 | #11 | PR #16 |
+| 报告正文与图表 | #12 | PR #5、#16、#17 |
+| 差异表三条 + README 两节 | #13 | 本 PR |
+| 结果入库与版本冻结 | #14 | PR #16、#17；`v1.0.0`、`v1.1.0` |
+
+**所有结果均在本机实际运行产生**（命令与日志见 `results/raw/`、`logs/`），没有引用他人结果
+冒充自测；AI 助手的使用范围已在 [`DECLARATION.md`](DECLARATION.md) §四逐项声明。
 
 ## 声明
 
