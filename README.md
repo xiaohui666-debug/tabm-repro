@@ -102,7 +102,7 @@ python scripts/e1_data_check.py \
 | 与论文的 20 条差异及影响 | [`docs/differences.md`](docs/differences.md) |
 | 论文事实卡、方法流程图、主张—证据映射 | [`docs/paper-card.md`](docs/paper-card.md) |
 | 报告正文工作稿 | [`docs/report.md`](docs/report.md) |
-| 数据来源、哈希与划分口径 | [`data/README.md`](data/README.md) |
+| 数据卡（来源/许可/规模/划分/预处理/质量检查）、哈希与划分口径 | [`data/README.md`](data/README.md) |
 | 代码/数据/AI 使用声明 | [`DECLARATION.md`](DECLARATION.md) |
 
 ## 复现进度
@@ -166,6 +166,7 @@ score = −RMSE，故 test RMSE ≈ 0.548。
 | MLP×5 深度集成 | #11 | PR #16 |
 | 报告正文与图表 | #12 | PR #5、#16、#17 |
 | 差异表三条 + README 两节 | #13 | PR #18 |
+| 数据卡补齐（指导书 §4.4 六项） | #13（文档补齐回溯） | PR #20 |
 | 结果入库与版本冻结 | #14 | PR #16、#17、#18；`v1.0.0`、`v1.1.0`、`v1.2.0`（最终冻结） |
 
 **所有结果均在本机实际运行产生**（命令与日志见 `results/raw/`、`logs/`），没有引用他人结果
