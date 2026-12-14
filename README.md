@@ -36,20 +36,23 @@ python bin/model.py exp/debug/0.toml --force
 ## E1：数据与指标核验
 
 ```bash
-python scripts/e1_data_check.py
+python scripts/e1_data_check.py \
+    --data-dir third_party/tabm/paper/data/california \
+    --run-dir third_party/tabm/paper/runs/tabm__california/seed0
 ```
 
 四项核验（划分与样本完整性、原始特征未被预归一化、预处理器仅在训练集拟合、
-RMSE 复算与官方口径对照）全部通过时退出码为 0，结果写入
-`results/raw/e1_data_check.json`。任何一项失败都会打印 `FAIL` 并返回 1，
-可直接接进 CI 或作为闸门检查。
+主指标复算与官方口径对照）全部通过时退出码为 0。指标按数据集的 `task_type`
+自动选择：回归复算 RMSE，分类复算 accuracy（把概率按上游口径还原成标签后再比）。
+结果写入 `results/raw/e1_data_check__<dataset>.json`，两个数据集互不覆盖。
+任何一项失败都会打印 `FAIL` 并返回 1，可直接接进 CI 或作为闸门检查。
 
 ## 目录结构
 
 | 路径 | 内容 |
 |---|---|
 | `src/tabm_repro/` | 复现胶水代码：配置解析、指标独立实现、实验编排纯函数 |
-| `tests/` | 单元测试（合成数据，CI 依赖，21 个用例） |
+| `tests/` | 单元测试（合成数据，CI 依赖，31 个用例） |
 | `configs/` | 各阶段正式实验的完整参数，由 `scripts/export_configs.py` 生成，见 `configs/README.md` |
 | `scripts/` | `fetch_upstream.py` 取上游、`e1_data_check.py` 数据核验、`export_configs.py` 导出配置、`run_eval.py` 批量跑种子、`make_figures.py` 出图 |
 | `data/` | **仅**数据说明与校验信息，不含数据本体 |

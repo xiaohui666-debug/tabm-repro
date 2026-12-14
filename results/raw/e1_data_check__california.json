@@ -1,8 +1,9 @@
 {
   "stage": "E1",
   "dataset": "california",
+  "task_type": "regression",
   "data_dir": "third_party/tabm/paper/data/california",
-  "run_dir": "third_party/tabm/paper/exp/debug/0",
+  "run_dir": "third_party/tabm/paper/runs/tabm__california/seed0",
   "all_passed": true,
   "checks": [
     {
@@ -18,6 +19,7 @@
         "val": 3303,
         "test": 4128
       },
+      "task_type": "regression",
       "n_num_features": 8,
       "duplicate_rows_across_parts": {
         "train_test": 0,
@@ -93,28 +95,33 @@
     {
       "name": "指标口径一致（RMSE 复算）",
       "passed": true,
+      "task_type": "regression",
+      "prediction_type": "labels",
       "tolerance": 1e-05,
       "note": "score = -RMSE；差异仅来自 float32 预测精度",
       "parts": {
         "train": {
-          "recomputed_rmse": 0.51692542,
-          "official_rmse": 0.51692541,
-          "official_score": -0.51692541,
-          "abs_diff": 6.194e-09,
+          "metric": "rmse",
+          "recomputed": 0.34271099,
+          "official": 0.34271099,
+          "official_score": -0.34271099,
+          "abs_diff": 3.761e-09,
           "passed": true
         },
         "val": {
-          "recomputed_rmse": 0.53685845,
-          "official_rmse": 0.53685843,
-          "official_score": -0.53685843,
-          "abs_diff": 1.767e-08,
+          "metric": "rmse",
+          "recomputed": 0.44507179,
+          "official": 0.44507177,
+          "official_score": -0.44507177,
+          "abs_diff": 1.571e-08,
           "passed": true
         },
         "test": {
-          "recomputed_rmse": 0.5483698,
-          "official_rmse": 0.54836982,
-          "official_score": -0.54836982,
-          "abs_diff": 1.32e-08,
+          "metric": "rmse",
+          "recomputed": 0.4429647,
+          "official": 0.44296471,
+          "official_score": -0.44296471,
+          "abs_diff": 5.092e-09,
           "passed": true
         }
       }
