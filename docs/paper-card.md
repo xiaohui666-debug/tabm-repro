@@ -16,7 +16,7 @@
 | 关键超参 | `k`（默认 32）、`n_blocks`、`d_block`、`dropout`、`lr`、`weight_decay` | `paper/exp/*/*.toml` |
 | 评价指标 | 回归 RMSE↓、分类 Accuracy↑（TabReD 8 个数据集用 ROC-AUC） | 附录 D.2 |
 | 上游代码 | https://github.com/yandex-research/tabm ，Apache-2.0，固定 `b53fd7cf` | 仓库 |
-| 数据 | 78 个数据集打包为 `data.tar`（HF `rototoHF/tabm-data`），SHA-256 `d8038250…485d` | `paper/data` |
+| 数据 | 论文共 **46 个数据集**（38 个主基准 + 8 个 TabReD）；`data.tar`（HF `rototoHF/tabm-data`）打包 38 个主基准、解压 78 个目录（含调参试验编号副本），SHA-256 `d8038250…485d` | `paper/data` |
 | 论文主表 | 附录 E **Table 18**（分 Single model / Ensemble 两列展开每个数据集） | 附录 E |
 | 对照数值（本复现对标） | california：MLP 0.4948±0.0058、**TabM 0.4414±0.0012**、CatBoost 0.4294±0.0012；churn：MLP 0.8553±0.0029、**TabM 0.8605±0.0016**、CatBoost 0.8582±0.0017 | Table 18 |
 | 重要限度 | TabM 在 california **输给** CatBoost/XGBoost/LightGBM，在 churn 与 XGBoost 持平；本复现已补测 CatBoost，复现了该方向（california 0/15 种子胜，churn 14/15 胜） | Table 18、`results/raw/catboost__*.json` |

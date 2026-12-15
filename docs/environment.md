@@ -34,7 +34,9 @@
 | torch | **2.5.1+cpu** | 2.0.1 + CUDA 11.8 | ❌ 已替换，原因见第六节 |
 | catboost | **1.2.10** | 1.1.1（`tabular-dl-tabr/environment.yaml`，仅 CatBoost 基线） | ⚠️ 小版本差；逐种子与官方最大偏差 2.6e-9（见差异表 D16） |
 
-完整依赖快照见 `logs/env-freeze-2026-12-13.txt`（65 个包）。
+完整依赖快照见 `logs/env-freeze-2026-12-13.txt`（65 个包）；该快照已整理为
+可安装的锁定文件 [`requirements.txt`](../requirements.txt)（torch 为 CPU 版，
+CatBoost 为独立基线环境，见文件头注释），供逐包复现。
 
 ## 三、代码版本
 
@@ -55,7 +57,7 @@
 | 文件大小 | 1,034,147,840 字节（约 986 MiB），与 HF 仓库记录完全一致 |
 | SHA-256 | `d8038250c20a83f241bab822c32b71c622c032b8c25559e9ab26caeafca5385d` |
 | 校验结论 | 与 HF 仓库该文件的 LFS oid 逐字符一致，可认定为同一文件 |
-| 解压位置 | `third_party/tabm/paper/data/`（78 个数据集目录，987 MB，不入库） |
+| 解压位置 | `third_party/tabm/paper/data/`（78 个目录 = 38 个主基准数据集 × 调参试验编号展开，987 MB，不入库） |
 | 冒烟使用 | `california`（回归，8 个特征；固定划分为 13,209 / 3,303 / 4,128，见 E1 核验） |
 
 完整下载与校验步骤见 `data/README.md`。

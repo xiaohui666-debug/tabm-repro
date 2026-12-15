@@ -30,6 +30,11 @@ pip install -e ".[baseline]"     # catboost 1.2.10，仅 CatBoost 基线需要
 pip install matplotlib           # 仅生成图表需要
 ```
 
+> 需要**逐包锁定复现**时，改用 `requirements.txt`（本机 2026-12-13 实测导出的
+> 65 个包完整快照，torch 为 CPU 版，含安装说明）：先
+> `pip install torch==2.5.1 --index-url https://download.pytorch.org/whl/cpu`，
+> 再 `pip install -r requirements.txt`。CatBoost 为独立基线环境，见文件末尾注释。
+
 **为什么不用官方 `paper/environment.yaml`**：该文件是 Linux + CUDA 11.8 的完整 conda
 导出（含 `cuda-*`、`ld_impl_linux-64`、`pytorch-cuda`），Windows 无法创建。
 **为什么 torch 是 2.5.1 而不是官方 pin 的 2.0.1**：2.0.1 在 Windows 下对含反斜杠的

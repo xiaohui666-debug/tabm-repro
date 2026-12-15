@@ -28,7 +28,7 @@
 
 | 项 | 内容 |
 |---|---|
-| 数据集 | TabM 论文配套数据（78 个表格数据集，本项目使用 `california`、`churn`） |
+| 数据集 | TabM 论文配套数据：论文共 46 个数据集（38 个主基准 + 8 个 TabReD）；`data.tar` 覆盖 38 个主基准，本项目使用其中 `california`、`churn` |
 | 分发地址 | `huggingface.co/datasets/rototoHF/tabm-data` → `data.tar` |
 | 大小 / 校验 | 1,034,147,840 字节 / SHA-256 `d8038250…485d`（与 HF LFS oid 一致） |
 | 原始出处 | `california` 来自 1990 年美国人口普查；`churn` 为运营商客户流失数据，均由上游打包分发 |
@@ -60,7 +60,7 @@
 
 ## 六、明确未做的事（避免误读）
 
-- 未复现论文全部 40+ 数据集，只做 2 个（`california`、`churn`），原因见差异表 D1。
+- 未复现论文全部 46 个数据集（38 主基准 + 8 TabReD），只做 2 个（`california`、`churn`），原因见差异表 D1。
 - GBDT 基线**仅补齐 CatBoost**：上游 `exp/` 不含 GBDT 实现，CatBoost 按论文附录 D.17 指向的
   同团队仓库 `tabular-dl-tabr` 官方配置重跑（逐种子与官方一致）；XGBoost / LightGBM 与其余
   DL 基线仍未复现，见差异表 D2、D16。第二个基线的演化过程为：MLP×5 独立深集成（同族，

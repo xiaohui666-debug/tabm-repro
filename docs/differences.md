@@ -11,7 +11,7 @@
 
 | 编号 | 归类 | 维度 | 论文 / 官方 | 本复现 | 差异原因 | 对结论的影响 | 证据 |
 |---|---|---|---|---|---|---|---|
-| D1 | 实验设置 | 数据集数量 | 主基准 40+ 个（附录 E Table 18） | **2 个**：`california`（回归）、`churn`（二分类） | CPU-only，单数据集 15 种子即 20 小时量级（见 D5） | 结论普适性受限：只能证明机制在两个异质任务上方向一致，不能声称"全基准复现" | `REPRODUCTION.md` §6 耗时表 |
+| D1 | 实验设置 | 数据集数量 | 主基准 46 个（38 主基准 + 8 TabReD，附录 E Table 18） | **2 个**：`california`（回归）、`churn`（二分类） | CPU-only，单数据集 15 种子即 20 小时量级（见 D5） | 结论普适性受限：只能证明机制在两个异质任务上方向一致，不能声称"全基准复现" | `REPRODUCTION.md` §6 耗时表 |
 | D2 | 实验设置 | 基线范围 | DL 基线 10+ 个 + GBDT 3 个（CatBoost/XGBoost/LightGBM） | **MLP（k=1）**、**MLP×5 独立深集成**、**CatBoost（GBDT）**，均 15 种子实测 | 上游 `exp/` 无 GBDT 实现；但论文附录 D.17 指出 GBDT 结果复用于同团队的 `tabular-dl-tabr` 仓库，照搬其 `exp/catboost_/<ds>/2-evaluation/*.toml` 即可同源复跑 | 三族基线：可判定"优于同 backbone MLP"、"逼近 5 模型集成"与"与 GBDT 竞争（CatBoost）"三条；**XGBoost/LightGBM 与其余 DL 基线仍未复现**，主张 C 只覆盖 CatBoost | `results/raw/catboost__*.json`、`third_party/tabr_catboost/` |
 | D3 | 实现细节 | torch 版本 | `2.0.1` + CUDA 11.8 | **`2.5.1`+cpu** | 2.0.1 在 Windows 下 `torch.save` 传反斜杠绝对路径报 `Parent directory does not exist`，checkpoint 存不下来（已做对照：换正斜杠即通过，排除中文路径） | 训练轨迹可能微差（随机数生成与算子实现），表现为早停步数不同（见 D9）；模型结构与超参未变 | `docs/environment.md` §六 |
 | D4 | 实现细节 | 环境构建方式 | `paper/environment.yaml`（Linux + CUDA 的 conda 全量导出） | pip 安装等价依赖 | 该 yaml 含 `cuda-*`、`ld_impl_linux-64`、`pytorch-cuda`，Windows 无法创建 | 无：numpy/pandas/scipy/sklearn/delu/rtdl_* 版本逐项对齐官方 pin | `docs/environment.md` §二 版本对照表 |
@@ -42,7 +42,7 @@
 
 ## 三、差异对结论的限制（写进报告"局限"一节）
 
-1. **不能声称全面复现**：2/40+ 数据集，且都是中小规模表格任务。
+1. **不能声称全面复现**：2/46 数据集（38 主基准 + 8 TabReD），且都是中小规模表格任务。
 2. **与 GBDT 的竞争关系只验证到 CatBoost**：已补测 CatBoost（california TabM 输、churn TabM 胜，方向与 Table 18 一致）；XGBoost / LightGBM 与其余 DL 基线未复现，不能据此推广到"所有 GBDT"。
 3. **数值不可逐位复现（TabM/MLP）**：无 CUDA，AMP 关闭，torch 版本不同，仅保证"同流程同统计结论"（CatBoost 不受此影响，逐种子与官方一致）。
 4. **调参阶段未复现**（D17）：复用作者配置，未重跑 100 trials（`churn` 若补跑需约 4 小时）；"调参公平"由配置同源保证，不由重新搜索保证。

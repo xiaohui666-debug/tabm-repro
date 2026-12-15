@@ -9,12 +9,12 @@
 
 | 项 | 值 |
 |---|---|
-| 数据集 | TabM 论文配套数据（78 个表格数据集，`california` 等） |
+| 数据集 | TabM 论文配套数据：论文共 **46 个数据集**（38 个主基准 + 8 个 TabReD）；本 `data.tar` 覆盖 38 个主基准，含本项目使用的 `california`、`churn` |
 | 下载地址 | `https://huggingface.co/datasets/rototoHF/tabm-data/resolve/main/data.tar` |
 | 国内镜像 | `https://hf-mirror.com/datasets/rototoHF/tabm-data/resolve/main/data.tar` |
 | 文件大小 | 1,034,147,840 字节（约 986 MB） |
 | SHA-256 | `d8038250c20a83f241bab822c32b71c622c032b8c25559e9ab26caeafca5385d` |
-| 解压后 | 78 个目录，约 987 MB |
+| 解压后 | 78 个目录（= 38 个主基准数据集 × 调参试验编号展开；同一数据集如 `wine` 占 5 个目录），约 987 MB |
 
 镜像文件与 HuggingFace 官方 LFS oid 逐字符一致，已核验。
 
