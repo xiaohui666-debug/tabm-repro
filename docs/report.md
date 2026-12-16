@@ -22,7 +22,8 @@ MLP×5 独立深度集成与 CatBoost（GBDT）为基线，通过逐种子配对
 时间成本结论不成立**——k=32 在 california 上的训练耗时约为 MLP 的 145 倍；「与 GBDT 竞争」
 一条补做了 CatBoost 实测（照搬 `tabular-dl-tabr` 的官方配置）：california 上 TabM（0.4414）输给
 CatBoost（0.4294），churn 上 TabM（0.8613）略胜 CatBoost（0.8582），方向与论文 Table 18 一致。
-项目局限为仅 2 个数据集（论文共 46 个：38 主基准 + 8 TabReD）与调参阶段未重跑。
+项目局限为仅 2 个数据集（论文共 46 个：38 主基准 + 8 TabReD）；调参阶段只对 churn 补做了
+20/100 trials 的缩减验证，california 未重跑（§5.7）。
 
 ## 1 引言
 
@@ -171,10 +172,16 @@ TabM 把集成做进了单次前向。
 
 表 2  数据集
 
-| 数据集 | 任务 | 规模（train/val/test） | 特征 | 指标 | 许可 |
+| 数据集 | 任务 | 规模（train/val/test） | 特征 | 指标 | 许可（原始来源） |
 |---|---|---|---|---|---|
-| california | 回归 | 13,209 / 3,303 / 4,128（合计 20,640） | 8 个数值特征 | RMSE ↓ | 上游打包分发（`data.tar`，SHA-256 `d8038250…485d`） |
-| churn | 二分类 | 6,400 / 1,600 / 2,000（合计 10,000） | 7 数值 + 1 类别 + 3 二值 | Accuracy ↑ | 同上 |
+| california | 回归 | 13,209 / 3,303 / 4,128（合计 20,640） | 8 个数值特征 | RMSE ↓ | 未声明（StatLib；上游包未新增限制） |
+| churn | 二分类 | 6,400 / 1,600 / 2,000（合计 10,000） | 7 数值 + 1 类别 + 3 二值 | Accuracy ↑ | Unknown（Kaggle；上游包未新增限制） |
+
+许可说明：两数据集均经 TabM 官方 `data.tar` 取得（SHA-256 `d8038250…485d`）。上游
+`paper/README.md` 明确“不额外施加新的许可限制，沿用数据集原始许可”。california 原始来源为
+StatLib（Pace & Barry, 1997；1990 年美国人口普查汇总），原页未声明许可；churn 原始来源为
+Kaggle Churn Modelling（SuperDataScience 课程数据，`shrutimechlearn` 上传页），页面许可标注
+为 Unknown。本项目不主张再分发权利，仅用于课程复现；对外发布数据前须回源确认。
 
 数据取得后先做四项核验（E1），两个数据集全部通过，结果分别写入
 `results/raw/e1_data_check__california.json` 与 `results/raw/e1_data_check__churn.json`：
@@ -212,10 +219,11 @@ TabM 把集成做进了单次前向。
 | 早停 | patience 16，按验证集 score 取最优 | 同左 | — | early_stopping_rounds 200，od_pval 0.001 |
 | 种子 | 0–14（15 个） | 0–14（15 个） | 每组 5 个成员，3 组 | 0–14（15 个） |
 
-两点必须说明。**其一，我们没有重跑调参**：TabM 与 MLP 直接采用作者 100 次 TPE 搜索得到的最优
-配置；CatBoost 直接采用 `tabular-dl-tabr` 官方 `2-evaluation` 中已调好的配置，只把顶格 `seed`
-改成 0–14。理由是复现的目标是对齐 Table 18 的数值，若自己重调一套配置，比较对象就变了；代价
-是「调参协议本身」未被独立验证，这一条已写入差异表（D7）。**其二，第三个基线 CatBoost 与论文
+两点必须说明。**其一，主结果没有重跑调参**：TabM 与 MLP 直接采用作者 100 次 TPE 搜索得到的
+最优配置（churn 另做了 20/100 trials 的缩减验证，见 §5.7）；CatBoost 直接采用 `tabular-dl-tabr`
+官方 `2-evaluation` 中已调好的配置，只把顶格 `seed` 改成 0–14。理由是复现的目标是对齐
+Table 18 的数值，若自己重调一套配置，比较对象就变了；代价是「调参协议本身」没有被完整独立
+验证（只在 churn 上做了缩减验证），这一条已写入差异表（D7、D17）。**其二，第三个基线 CatBoost 与论文
 同源**：论文附录 D.17 说明 Table 18 的 GBDT 结果复用于同一团队的 `tabular-dl-tabr` 仓库；我们
 把该仓库 `exp/catboost_/<ds>/2-evaluation/0..14.toml` 的配置原样搬到本机重跑（15 种子、同一
 划分、`random_seed` 取种子号，`scripts/run_catboost.py`），得到与官方 `report.json` 逐种子最大
@@ -256,7 +264,7 @@ TabM 把集成做进了单次前向。
 | 硬件 | GPU（A100 级） | CPU-only（i7-13700H） | 本机无独显 | 步速慢约两个数量级；早停判据不变 |
 | 混合精度 | AMP 生效 | 自动关闭（上游逻辑） | `torch.cuda.is_available()` 为 False | 数值精度更高，种子级无法逐位复现 |
 | torch 版本 | 2.0.1 | 2.5.1+cpu | 2.0.1 在 Windows 下 `torch.save` 传反斜杠绝对路径报 `Parent directory does not exist`，checkpoint 存不下来 | 训练轨迹微差，早停步数不同，结构与超参不变 |
-| 调参 | 100/50/25 trials | 复用作者最优配置 | CPU 无法承担 100 trials × 15 种子 | 不检验调参协议；换来「剥离调参差异」的纯粹比较 |
+| 调参 | 100/50/25 trials | 复用作者最优配置；churn 另做 20/100 trials 缩减验证（§5.7） | CPU 无法承担 100 trials × 15 种子 | california 仍不检验调参协议、换来「剥离调参差异」的纯粹比较；churn 已证 20 trials 即可达到官方同等的验证分 |
 | k 的取值 | 默认 32 | k ∈ {1, 8, 32}（k=1/8 分别 5、10 个种子） | 工期约束 | 趋势结论稳健；k=1/8 与 k=32 种子数不同，仅作趋势参考 |
 
 其中新增一条原表没有的差异：**执行环境的 CPU 混合架构**导致同一配置在白天与夜间的每轮耗时
@@ -444,6 +452,39 @@ test 分数从来不回落，才是需要警惕的信号**——那往往意味�
 拐点：california 上 k=1→8 花 8.92 分钟换来 0.0365 的降低，而 k=8→32 花 50 分钟只再换 0.0158。
 这也是论文把默认值定在 32 而非更高、同时允许大 k 只在小数据上使用的现实原因。
 
+### 5.7 调参阶段的缩减验证：churn 20/100 trials
+
+§3.4 说过主结果没有重跑调参。为回答「复现代码能否跑通调参、20 trials 能搜到什么程度」，在
+churn 上补做了一次缩减验证：配置取官方 `exp/tabm/churn/0-tuning.toml`，**只把 `n_trials`
+从 100 改为 20**，搜索空间、预处理策略（`noisy-quantile` / `ordinal`）、早停 patience、种子
+全部不变（`configs/e4_churn_tuning_20trials.toml`），用 `scripts/run_tuning.py` 绑性能核
+（`0xFFF`）在 CPU 上跑完 20 个 trial（`results/raw/e4_churn_tuning20.json`）。
+
+表 10  官方 100 trials 与本次 20 trials 的最优配置对照
+
+| 项 | 官方 100 trials | 本次 20 trials |
+|---|---|---|
+| 最优 trial 验证 Accuracy | 0.874375（trial 11） | **0.875000**（trial 6） |
+| 最优 trial 测试 Accuracy | 0.8585 | 0.8640 |
+| 参数量 | 194,112 | 187,456 |
+| 最优结构 | 4 block × d_block 192，lr 7.09e-4，wd 0 | 5 block × d_block 160，lr 2.92e-4，wd 2.07e-3 |
+| 墙钟耗时 | 9 分 21 秒（GPU） | 2 小时 55 分（CPU） |
+
+三点观察，按证据强度排序：
+
+1. **20 trials 已把最优验证分推到同一水平**。20 个 trial 的验证分 0.87097 ± 0.00229
+   （区间 0.86625–0.875），无失败 trial；最优 0.875 与官方 100 trials 的 0.874375 只差
+   0.0006，而官方配置 15 种子的 test 波动本身就是 ±0.0013（0.8613 ± 0.0013）。也就是说，
+   在 churn 上再搜 80 trials 带来的边际验证收益已经很有限。
+2. **但最优配置不唯一，不能声称「复现出作者的配置」**。本次找到的是 5×160、lr 2.92e-4、
+   wd 2.07e-3，与官方的 4×192、lr 7.09e-4、wd 0 结构不同，两者验证分只差 0.0006——这说明该
+   数据集的 TPE 搜索景观在顶部相当平坦，多组配置能达到同一验证水平；换一批 trial 就可能是
+   另一份最优配置。
+3. **成本上仍不可扩展到全量**。20 trials 在 CPU 上用了 2 小时 55 分（平均约 8.8 分钟/trial，
+   trial 间差异大），且只用了 seed 0 做内层评估；若按官方 100 / 50 / 25 trials 的上限重跑并
+   配套 15 种子，california 上不可行。因此主表仍只复用官方配置（§3.4），本条只作方法学补强，
+   不改动任何主结果数值。
+
 ## 6 讨论
 
 ### 6.1 偏差从哪里来
@@ -455,7 +496,9 @@ test 分数从来不回落，才是需要警惕的信号**——那往往意味�
    作者 churn seed0 的最优步是 475，本机是 550，而两者参数量 194,112 **逐位相同**——结构无误，
    差异只在训练过程。
 2. **规模层**：只做 2 个数据集，无法判断「机制在多少数据集上成立」。
-3. **协议层**：未重跑调参。这既是限制也是优点——它剥离了调参差异，使「结构差异」成为唯一变量。
+3. **协议层**：主结果未重跑调参；churn 的 20 trials 缩减验证（§5.7）表明同一搜索空间下
+   20 trials 已能逼近官方 100 trials 的最优验证分，但最优配置不唯一。主结果沿用官方配置
+   既是限制也是优点——它剥离了调参差异，使「结构差异」成为唯一变量。
 
 ### 6.2 适用边界
 
@@ -496,8 +539,9 @@ ROC-AUC 指标（TabReD 那 8 个数据集）、超大规模数据、XGBoost/Lig
 5. **改变了什么**：主张 C 从「仅引用论文数值」变为「独立判定」（§4.5），并如实写进报告：**california
    上 TabM 输给 CatBoost（0/15 种子胜）**，churn 上 TabM 略胜（14/15）。表里因此多了一行对主
    方法不利的结果——这是诚实的价格，不是缺陷。
-6. **仍未做**：XGBoost、LightGBM 与其余 10+ 个 DL 基线未复现；调参协议未重跑（仍复用官方配置）；
-   CatBoost 在本机 churn 的墙钟耗时（约 40–150 s/种子）远慢于官方记录的 2 s，故不进入 §5.3 成本表。
+6. **仍未做**：XGBoost、LightGBM 与其余 10+ 个 DL 基线未复现；调参协议只在 churn 上跑了
+   20/100 trials 缩减验证（§5.7），california 未重跑、主结果仍复用官方配置；CatBoost 在本机
+   churn 的墙钟耗时（约 40–150 s/种子）远慢于官方记录的 2 s，故不进入 §5.3 成本表。
 
 ## 7 结论
 
@@ -568,6 +612,10 @@ python scripts/run_catboost.py --dataset churn      --seeds 0-14
 python scripts/make_ensemble.py --dataset california --ensemble-size 5
 python scripts/make_ensemble.py --dataset churn      --ensemble-size 5
 
+# 4.5 调参缩减验证（churn 20/100 trials；CPU 绑核约 3 小时，见 §5.7）
+cp configs/e4_churn_tuning_20trials.toml third_party/tabm/paper/runs/churn_tuning20.toml
+TABM_CPU_AFFINITY_MASK=0xFFF python scripts/run_tuning.py runs/churn_tuning20.toml
+
 # 5. 出图
 python scripts/make_flowchart.py && python scripts/make_figures.py
 ```
@@ -584,6 +632,7 @@ python scripts/make_flowchart.py && python scripts/make_figures.py
 | `results/raw/tabm__*__k1/k8.json` | k 消融（california 5 种子、churn 10 种子） |
 | `results/raw/*__timing.json` | 同掩码计时批次（含 `cpu_affinity_mask`） |
 | `results/raw/e1_data_check__california.json` / `__churn.json` | E1 四项核验结果（回归复算 RMSE、分类复算 accuracy） |
+| `results/raw/e4_churn_tuning20.json` | churn 调参缩减验证（20 trials 验证分、最优配置与官方 100 trials 对照） |
 | `results/figures/fig0_pipeline.png` | 自绘方法流程图 |
 | `results/figures/fig1_main_scores.png` | 主结果与论文参照 |
 | `results/figures/fig2_seed_pairing.png` | 同种子配对散点 |

@@ -76,6 +76,9 @@ python scripts/e1_data_check.py \
   `churn` k=1/8/32 → 0.853450 / 0.860700 / 0.861333（k=8 已接近饱和）。
 - **与 CatBoost 的关系**：`california` TabM 输给 CatBoost（0.4414 vs 0.4294）、`churn` 略胜
   （0.8613 vs 0.8582），方向与论文一致——论文本身并未主张"击败 GBDT"。
+- **调参缩减验证**（`churn`，官方搜索空间 20/100 trials）：最优验证 Accuracy 0.875，与官方
+  100 trials 的 0.874375 持平，但最优配置结构不同（5×160 对 4×192），说明最优不唯一；`california`
+  未重跑调参、主结果仍复用官方配置。详见报告 §5.7 与差异表 D17。
 - 逐种子数值见 [`results/raw/`](results/raw/)，图表见 [`results/figures/`](results/figures/)，
   完整差异见 [`docs/differences.md`](docs/differences.md)。
 
@@ -86,7 +89,7 @@ python scripts/e1_data_check.py \
 | `src/tabm_repro/` | 复现胶水代码：配置解析、指标独立实现、实验编排纯函数 |
 | `tests/` | 单元测试（合成数据，CI 依赖，31 个用例） |
 | `configs/` | 各阶段正式实验的完整参数，由 `scripts/export_configs.py` 生成，见 `configs/README.md` |
-| `scripts/` | `fetch_upstream.py` 取上游、`e1_data_check.py` 数据核验、`export_configs.py` 导出配置、`run_eval.py` 批量跑种子、`run_catboost.py` CatBoost 基线、`make_ensemble.py` 显式集成、`make_figures.py` 出图 |
+| `scripts/` | `fetch_upstream.py` 取上游、`e1_data_check.py` 数据核验、`export_configs.py` 导出配置、`run_eval.py` 批量跑种子、`run_catboost.py` CatBoost 基线、`run_tuning.py` 调参缩减验证、`make_ensemble.py` 显式集成、`make_figures.py` 出图 |
 | `requirements.txt` | 依赖锁定快照（65 个包，本机实测导出，torch 为 CPU 版）；默认用 `pip install -e ".[dev/train/baseline]"` 安装，逐包复现时按文件头注释安装 |
 | `data/` | **仅**数据说明与校验信息，不含数据本体 |
 | `results/raw/` | 原始指标表与日志（小文本可入库，checkpoint 与预测不入库） |
@@ -115,7 +118,7 @@ python scripts/e1_data_check.py \
 | E1 | 数据与指标核验 | **已完成**：划分/泄漏/预处理/口径四项核验通过 |
 | E2 | 基线（MLP / MLP×5 集成 / CatBoost） | **已完成**：MLP 15 种子；MLP×5 复用预测平均；CatBoost 照搬 `tabular-dl-tabr` 配置 15 种子，逐种子与官方一致（差 ≤2.6e-9） |
 | E3 | 主方法 15 种子 | **已完成**：`california` 0.4414±0.0011、`churn` 0.8613±0.0013，均在论文 1σ 内，与 MLP 配对 15/15 全胜 |
-| E4 | 深入分析（k 的敏感性 / 效率 / 稳定性） | **已完成**：k∈{1,8,32} 消融、同掩码成本表、参数效率与标准差分析 |
+| E4 | 深入分析（k 的敏感性 / 效率 / 稳定性） | **已完成**：k∈{1,8,32} 消融、同掩码成本表、参数效率与标准差分析；另补 churn 调参缩减验证（20/100 trials） |
 | E5 | 扩展（可选） | 未启动（候选：XGBoost/LightGBM 基线、更多数据集） |
 
 冒烟基线（`california`，1,281 参数，337 epoch）：

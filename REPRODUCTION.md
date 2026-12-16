@@ -125,6 +125,22 @@ python scripts/run_catboost.py --dataset churn      --seeds 0-14   # 约 17–18
 california 2.6e-9、churn 0；15 种子均值 0.429420±0.001219 / 0.858167±0.001718。
 `TABM_CPU_AFFINITY_MASK=0xFFF` 同样生效（本机 E 核降速见差异表）。
 
+### 6.2 调参缩减验证（churn，20/100 trials，可选）
+
+不是必需步骤，用于验证官方 Optuna 调参流程能在 CPU 上跑通（差异表 D17）。配置
+`configs/e4_churn_tuning_20trials.toml` 与官方 `exp/tabm/churn/0-tuning.toml` 逐字节相同，只把
+`n_trials` 从 100 改为 20：
+
+```bash
+cp configs/e4_churn_tuning_20trials.toml third_party/tabm/paper/runs/churn_tuning20.toml
+TABM_CPU_AFFINITY_MASK=0xFFF python scripts/run_tuning.py runs/churn_tuning20.toml
+# 原始产物在 third_party/tabm/paper/runs/churn_tuning20/；汇总已存 results/raw/e4_churn_tuning20.json
+```
+
+**实测耗时（CPU 绑核）**：2 小时 55 分（20 trials；搜索空间抽到的参数量 23,616–4,597,056，
+平均约 8.8 分钟/trial，远超 35 分钟的早期预估）。最优验证分 0.875（官方 100 trials 0.874375），
+最优结构 5×160（官方 4×192）——最优配置不唯一，见报告 §5.7。
+
 ## 7. 出图
 
 ```bash

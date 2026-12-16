@@ -27,7 +27,7 @@
 | D14 | 实验设置 | 时间成本报告 | 论文未报告 CPU 端到端时间 | 补充实测（单种子分钟级、15 种子 20 小时级） | CPU 复现的必要补充信息 | 属增量信息，不构成与原论文的冲突 | `docs/environment.md` §七 |
 | D15 | 实现细节 | E1 指标复算的对照运行目录 | 官方 `exp/` 下带 `predictions.npz` 的运行目录 | 本仓库 `runs/<tag>/seed0`（同样含 `report.json` + `predictions.npz`） | 上游 `.gitignore` 含 `**/exp/**/*.*`，发布的仓库里 `exp/` 下没有任何预测文件，官方运行目录无法直接用于复算 | **不影响核验效力**：复算对象是我们按官方配置跑出的预测，且报告分数与 `runs/*/report.json` 同源，等于顺带证明了"我们产出的分数"与"独立实现的指标"一致 | `scripts/e1_data_check.py` 注释、`results/raw/e1_data_check__*.json` |
 | D16 | 实现细节 | CatBoost 的配置来源与版本 | 论文 Table 18 的 CatBoost 数值由作者复用 Gorishniy et al. (2024)（附录 D.17） | 照搬 `tabular-dl-tabr` 的 `exp/catboost_/<ds>/2-evaluation/0..14.toml`（15 种子）在本机重跑；本机 catboost 1.2.10，官方 `environment.yaml` pin 1.1.1 | 保持同源：同数据、同划分、同种子编号，超参照抄，仅 `random_seed` 取种子号 | **一致**：逐种子与官方 `report.json` 最大偏差 2.6e-9（california）/ 0（churn）；15 种子均值 0.429420±0.001219 / 0.858167±0.001718 与论文 0.4294±0.0012 / 0.8582±0.0017 吻合。本机 churn 墙钟耗时远慢于官方记录，仅记录、不参与成本比较 | `third_party/tabr_catboost/`、`results/raw/catboost__*.json`、`scripts/run_catboost.py` |
-| D17 | 实验设置 | 调参阶段本身 | 作者用 Optuna TPE 搜索最优超参，迭代预算按数据集分组 100 / 50 / 25 trials | **该环节未跑**：直接取作者搜索结果的最终配置 | CPU 上单次评估即小时级，100 trials × 15 种子不可行。D7 记录的是"用了哪份配置"，本条记录"调参环节在本次复现中不存在" | 不能检验作者超参是否对该数据集最优、是否对验证集过拟合；"优于 MLP"不受影响（两模型同配置、同预算、同种子），但"调参公平性"只能靠"配置同源"而非"重新搜索"来保证 | issue #15、`configs/e3_tabm_*/`、`REPRODUCTION.md` §6 |
+| D17 | 实验设置 | 调参阶段本身 | 作者用 Optuna TPE 搜索最优超参，迭代预算按数据集分组 100 / 50 / 25 trials | california **未重跑**（复用作者配置）；churn **补做缩减验证**：官方 `0-tuning.toml` 仅改 `n_trials` 100→20，CPU 绑核跑完 20 trials（2 h 55 min）。最优 val 0.875 / test 0.864（trial 6，187,456 参数），官方 100 trials 最优 val 0.874375 / test 0.8585（trial 11，194,112 参数）；20 个 trial 的 val 0.87097±0.00229（0.86625–0.875） | CPU 上 100 trials × 15 种子不可行；只选单 trial 最短的 churn 做「缩减验证」（官方 GPU 100 trials 9 分 21 秒，本机 20 trials 2 小时 55 分）。D7 记录「用了哪份配置」，本条记录「调参环节被验证到什么程度」 | ①20 trials 最优验证分与官方 100 trials 差 0.0006、单种子 test 差 0.0055，均落在 15 种子 test 波动（0.8613±0.0013）内，说明 churn 上 20 trials 已近顶部；②但**最优配置不唯一**（补跑为 5×160、lr 2.92e-4、wd 2.07e-3，官方 4×192、lr 7.09e-4、wd 0），不能声称「复现出作者的配置」；③california 未重跑调参，「调参公平」对它仍只靠配置同源 | `results/raw/e4_churn_tuning20.json`、`configs/e4_churn_tuning_20trials.toml`、`scripts/run_tuning.py`、报告 §5.7 |
 | D18 | 实现细节 | CPU 亲和性绑定 | 论文未涉及（GPU 训练，无此问题） | `run_eval.py` / `run_catboost.py` 新增 `TABM_CPU_AFFINITY_MASK`，Windows 下绑 8 个 P 核（`0xFFF`），掩码写入结果 JSON | i7-13700H 为 6P+8E 混合架构，Windows 在用户活跃时把训练线程迁到能效核，实测同一颗种子由 12.4 s/轮退化到 47 s/轮（约 4 倍） | **不影响任何数值**：绑核前后同种子同配置的分数逐位相同（已做对照）；只影响墙钟时间，因此耗时类比较必须在同一掩码下测量才可比 | issue #13、`docs/environment.md` §六.6、`results/raw/tabm__*__timing.json` 的 `cpu_affinity_mask` |
 | D19 | 实验设置 | 成本比的度量口径 | 论文主张"接近单模型成本"（GPU、子模型批次化） | 实测（CPU、同一掩码 0xFFF）：california TabM k=32 ÷ 单 MLP = **145×**，÷ MLP×5 集成 = **29×**；churn 分别为 **2.7×** 与 **0.55×** | 成本比的分母选择直接改变结论方向；CPU 上"k 个子模型批次化"未带来相对单模型的算力收益 | **结论必须带条件**：只成立"参数效率（参数量仅 +34%）、算力不省"，且必须写明对比基线；不能照抄论文"接近单模型成本"的表述 | `results/raw/*__timing.json`、报告 §5.3 |
 | D20 | 方法 | 架构 / 损失 / 优化器 / k 机制 | 论文 §3：k 个子模型共享 backbone、各自轻量 adapter，输出平均 | **未修改**上游 `model.py`，k 在 `[model].k` 中设定，损失与优化器沿用官方 | — | **一致**：参数量与官方逐位相同（california k=1/8/32：326,809 / 352,072 / 438,688；churn：116,178 / 133,776 / 194,112），配置除 `seed`（消融时加 `k`）外逐字节不变 | `docs/paper-card.md`、`tests/test_experiments.py` |
@@ -37,7 +37,7 @@
 > 我们的复现与原论文在**方法（架构、损失、优化器、k 机制）**、**数据、划分、预处理、
 > 配置、指标、种子数**七个维度上完全一致，
 > 差异集中在**硬件与运行环境**（CPU 替代 GPU、torch 2.0.1→2.5.1、AMP 自动关闭、CPU 绑核）
-> 和**规模缩减**（2 个数据集、基线为 MLP、MLP×5 与 CatBoost、调参阶段未重跑），
+> 和**规模缩减**（2 个数据集、基线为 MLP、MLP×5 与 CatBoost、调参阶段只在 churn 上做 20/100 trials 缩减验证），
 > 因此我们主张的是"**机制方向与相对排序可复现**"，而不是"绝对数值逐位一致"。
 
 ## 三、差异对结论的限制（写进报告"局限"一节）
@@ -45,5 +45,5 @@
 1. **不能声称全面复现**：2/46 数据集（38 主基准 + 8 TabReD），且都是中小规模表格任务。
 2. **与 GBDT 的竞争关系只验证到 CatBoost**：已补测 CatBoost（california TabM 输、churn TabM 胜，方向与 Table 18 一致）；XGBoost / LightGBM 与其余 DL 基线未复现，不能据此推广到"所有 GBDT"。
 3. **数值不可逐位复现（TabM/MLP）**：无 CUDA，AMP 关闭，torch 版本不同，仅保证"同流程同统计结论"（CatBoost 不受此影响，逐种子与官方一致）。
-4. **调参阶段未复现**（D17）：复用作者配置，未重跑 100 trials（`churn` 若补跑需约 4 小时）；"调参公平"由配置同源保证，不由重新搜索保证。
+4. **调参阶段只做了缩减验证**（D17）：california 复用作者配置、未重跑；churn 用官方搜索空间跑 20/100 trials（CPU 2 h 55 min），最优验证分与官方持平（0.875 对 0.874375）但最优配置结构不同（5×160 对 4×192），说明最优不唯一、不能声称"复现出作者配置"；"调参公平"仍主要靠配置同源保证。
 5. **成本结论依赖基线选择**（D19）：同一份耗时数据，对单 MLP 是 145× / 2.7×，对 5 成员集成是 29× / 0.55×；引用任何成本比都必须同时给出分母，否则不可解释。

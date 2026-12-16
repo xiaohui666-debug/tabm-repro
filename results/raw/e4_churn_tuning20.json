@@ -1,0 +1,122 @@
+{
+  "tag": "e4_churn_tuning20",
+  "kind": "tuning_validation",
+  "dataset": "churn",
+  "n_trials": 20,
+  "n_trials_official": 100,
+  "config_source": "third_party/tabm/paper/exp/tabm/churn/0-tuning.toml（仅 n_trials 100 -> 20，搜索空间与预处理原样）",
+  "config_file": "configs/e4_churn_tuning_20trials.toml",
+  "seed": 0,
+  "tuning_time": "2:55:13.068355",
+  "wall_seconds": 10513.1,
+  "cpu_affinity_mask": "0xFFF",
+  "trial_val_scores": {
+    "0": 0.87375,
+    "1": 0.87125,
+    "2": 0.870625,
+    "3": 0.871875,
+    "4": 0.87125,
+    "5": 0.87125,
+    "6": 0.875,
+    "7": 0.8675,
+    "8": 0.8725,
+    "9": 0.86875,
+    "10": 0.87375,
+    "11": 0.874375,
+    "12": 0.86625,
+    "13": 0.86875,
+    "14": 0.87,
+    "15": 0.869375,
+    "16": 0.8725,
+    "17": 0.870625,
+    "18": 0.870625,
+    "19": 0.869375
+  },
+  "val_mean": 0.870969,
+  "val_std": 0.002289,
+  "val_min": 0.86625,
+  "val_max": 0.875,
+  "best": {
+    "trial_id": 6,
+    "val_score": 0.875,
+    "test_score": 0.864,
+    "train_score": 0.87265625,
+    "n_parameters": 187456,
+    "time": "0:01:59.704008",
+    "config": {
+      "seed": 0,
+      "batch_size": 256,
+      "patience": 16,
+      "n_epochs": -1,
+      "gradient_clipping_norm": 1.0,
+      "amp": true,
+      "data": {
+        "cache": true,
+        "path": "data/churn",
+        "num_policy": "noisy-quantile",
+        "cat_policy": "ordinal"
+      },
+      "optimizer": {
+        "type": "AdamW",
+        "lr": 0.0002923653641656045,
+        "weight_decay": 0.0020692098656538366
+      },
+      "model": {
+        "arch_type": "tabm",
+        "k": 32,
+        "share_training_batches": false,
+        "backbone": {
+          "type": "MLP",
+          "n_blocks": 5,
+          "d_block": 160,
+          "dropout": 0.0
+        }
+      }
+    }
+  },
+  "upstream_reference": {
+    "source": "third_party/tabm/paper/exp/tabm/churn/0-tuning/report.json",
+    "n_trials": 100,
+    "best_trial_id": 11,
+    "val_score": 0.874375,
+    "test_score": 0.8585,
+    "n_parameters": 194112,
+    "config": {
+      "seed": 0,
+      "batch_size": 256,
+      "patience": 16,
+      "n_epochs": -1,
+      "gradient_clipping_norm": 1.0,
+      "amp": true,
+      "data": {
+        "cache": true,
+        "path": "data/churn",
+        "num_policy": "noisy-quantile",
+        "cat_policy": "ordinal"
+      },
+      "optimizer": {
+        "type": "AdamW",
+        "lr": 0.0007091576793635641,
+        "weight_decay": 0.0
+      },
+      "model": {
+        "arch_type": "tabm",
+        "k": 32,
+        "share_training_batches": false,
+        "backbone": {
+          "type": "MLP",
+          "n_blocks": 4,
+          "d_block": 192,
+          "dropout": 0.0
+        }
+      }
+    },
+    "time": "0:09:21.403309"
+  },
+  "eval_reference": {
+    "source": "results/raw/tabm__churn.json",
+    "n_seeds": 15,
+    "mean": 0.8613333333333333,
+    "std": 0.0012770874601813174
+  }
+}
