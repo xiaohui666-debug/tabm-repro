@@ -1,0 +1,98 @@
+[INFO] CPU 亲和性掩码 0xFFF（子进程继承）
+[SKIP] seed=0 已有结果，复用 test score=0.854500
+[SKIP] seed=1 已有结果，复用 test score=0.856000
+[SKIP] seed=2 已有结果，复用 test score=0.851000
+[SKIP] seed=3 已有结果，复用 test score=0.849500
+[SKIP] seed=4 已有结果，复用 test score=0.853500
+[SKIP] seed=5 已有结果，复用 test score=0.854000
+[SKIP] seed=6 已有结果，复用 test score=0.856500
+[SKIP] seed=7 已有结果，复用 test score=0.850000
+[SKIP] seed=8 已有结果，复用 test score=0.854000
+[SKIP] seed=9 已有结果，复用 test score=0.855500
+[RUN ] tabm__churn__k1 seed=10 k=1 -> runs/tabm__churn__k1/seed10
+[ OK ] seed=10 test score=0.852000 best_step=150 11s
+[RUN ] tabm__churn__k1 seed=11 k=1 -> runs/tabm__churn__k1/seed11
+[ OK ] seed=11 test score=0.851500 best_step=125 9s
+[RUN ] tabm__churn__k1 seed=12 k=1 -> runs/tabm__churn__k1/seed12
+[ OK ] seed=12 test score=0.858000 best_step=175 10s
+[RUN ] tabm__churn__k1 seed=13 k=1 -> runs/tabm__churn__k1/seed13
+[ OK ] seed=13 test score=0.853000 best_step=250 11s
+[RUN ] tabm__churn__k1 seed=14 k=1 -> runs/tabm__churn__k1/seed14
+[ OK ] seed=14 test score=0.853500 best_step=350 11s
+[DONE] tabm__churn__k1: n=15 score=0.85350 ± 0.00242 (0.84950 ~ 0.85800) -> D:\作业\数据挖掘\repro\results\raw\tabm__churn__k1.json
+[INFO] CPU 亲和性掩码 0xFFF（子进程继承）
+[SKIP] seed=0 已有结果，复用 test score=0.859500
+[SKIP] seed=1 已有结果，复用 test score=0.862000
+[SKIP] seed=2 已有结果，复用 test score=0.861500
+[SKIP] seed=3 已有结果，复用 test score=0.861000
+[SKIP] seed=4 已有结果，复用 test score=0.862000
+[SKIP] seed=5 已有结果，复用 test score=0.858000
+[SKIP] seed=6 已有结果，复用 test score=0.863000
+[SKIP] seed=7 已有结果，复用 test score=0.861000
+[SKIP] seed=8 已有结果，复用 test score=0.859000
+[SKIP] seed=9 已有结果，复用 test score=0.860000
+[RUN ] tabm__churn__k8 seed=10 k=8 -> runs/tabm__churn__k8/seed10
+[ OK ] seed=10 test score=0.860500 best_step=350 38s
+[RUN ] tabm__churn__k8 seed=11 k=8 -> runs/tabm__churn__k8/seed11
+[ OK ] seed=11 test score=0.858000 best_step=400 43s
+[RUN ] tabm__churn__k8 seed=12 k=8 -> runs/tabm__churn__k8/seed12
+[ OK ] seed=12 test score=0.860000 best_step=425 48s
+[RUN ] tabm__churn__k8 seed=13 k=8 -> runs/tabm__churn__k8/seed13
+[ OK ] seed=13 test score=0.857500 best_step=350 43s
+[RUN ] tabm__churn__k8 seed=14 k=8 -> runs/tabm__churn__k8/seed14
+[ OK ] seed=14 test score=0.860000 best_step=425 42s
+[DONE] tabm__churn__k8: n=15 score=0.86020 ± 0.00161 (0.85750 ~ 0.86300) -> D:\作业\数据挖掘\repro\results\raw\tabm__churn__k8.json
+[INFO] CPU 亲和性掩码 0xFFF（子进程继承）
+[SKIP] seed=0 已有结果，复用 test score=-0.506664
+[SKIP] seed=1 已有结果，复用 test score=-0.488029
+[SKIP] seed=2 已有结果，复用 test score=-0.488584
+[SKIP] seed=3 已有结果，复用 test score=-0.490463
+[SKIP] seed=4 已有结果，复用 test score=-0.497959
+[RUN ] tabm__california__k1 seed=5 k=1 -> runs/tabm__california__k1/seed5
+[ OK ] seed=5 test score=-0.494415 best_step=3016 67s
+[RUN ] tabm__california__k1 seed=6 k=1 -> runs/tabm__california__k1/seed6
+[ OK ] seed=6 test score=-0.491298 best_step=3328 90s
+[RUN ] tabm__california__k1 seed=7 k=1 -> runs/tabm__california__k1/seed7
+[ OK ] seed=7 test score=-0.491491 best_step=3120 63s
+[RUN ] tabm__california__k1 seed=8 k=1 -> runs/tabm__california__k1/seed8
+[ OK ] seed=8 test score=-0.493700 best_step=3588 52s
+[RUN ] tabm__california__k1 seed=9 k=1 -> runs/tabm__california__k1/seed9
+[ OK ] seed=9 test score=-0.485291 best_step=4524 70s
+[RUN ] tabm__california__k1 seed=10 k=1 -> runs/tabm__california__k1/seed10
+[ OK ] seed=10 test score=-0.490931 best_step=2704 48s
+[RUN ] tabm__california__k1 seed=11 k=1 -> runs/tabm__california__k1/seed11
+[ OK ] seed=11 test score=-0.489833 best_step=3848 78s
+[RUN ] tabm__california__k1 seed=12 k=1 -> runs/tabm__california__k1/seed12
+[ OK ] seed=12 test score=-0.482204 best_step=3692 78s
+[RUN ] tabm__california__k1 seed=13 k=1 -> runs/tabm__california__k1/seed13
+[ OK ] seed=13 test score=-0.490445 best_step=4472 69s
+[RUN ] tabm__california__k1 seed=14 k=1 -> runs/tabm__california__k1/seed14
+[ OK ] seed=14 test score=-0.499158 best_step=3068 42s
+[DONE] tabm__california__k1: n=15 score=-0.49203 ± 0.00592 (-0.50666 ~ -0.48220) -> D:\作业\数据挖掘\repro\results\raw\tabm__california__k1.json
+[INFO] CPU 亲和性掩码 0xFFF（子进程继承）
+[SKIP] seed=0 已有结果，复用 test score=-0.460601
+[SKIP] seed=1 已有结果，复用 test score=-0.457293
+[SKIP] seed=2 已有结果，复用 test score=-0.453619
+[SKIP] seed=3 已有结果，复用 test score=-0.458681
+[SKIP] seed=4 已有结果，复用 test score=-0.459069
+[RUN ] tabm__california__k8 seed=5 k=8 -> runs/tabm__california__k8/seed5
+[ OK ] seed=5 test score=-0.455936 best_step=10504 806s
+[RUN ] tabm__california__k8 seed=6 k=8 -> runs/tabm__california__k8/seed6
+[ OK ] seed=6 test score=-0.456040 best_step=11024 952s
+[RUN ] tabm__california__k8 seed=7 k=8 -> runs/tabm__california__k8/seed7
+[ OK ] seed=7 test score=-0.458847 best_step=6448 545s
+[RUN ] tabm__california__k8 seed=8 k=8 -> runs/tabm__california__k8/seed8
+[ OK ] seed=8 test score=-0.459592 best_step=12064 907s
+[RUN ] tabm__california__k8 seed=9 k=8 -> runs/tabm__california__k8/seed9
+[ OK ] seed=9 test score=-0.457997 best_step=7020 453s
+[RUN ] tabm__california__k8 seed=10 k=8 -> runs/tabm__california__k8/seed10
+[ OK ] seed=10 test score=-0.455354 best_step=10504 644s
+[RUN ] tabm__california__k8 seed=11 k=8 -> runs/tabm__california__k8/seed11
+[ OK ] seed=11 test score=-0.455785 best_step=9672 596s
+[RUN ] tabm__california__k8 seed=12 k=8 -> runs/tabm__california__k8/seed12
+[ OK ] seed=12 test score=-0.462031 best_step=8944 553s
+[RUN ] tabm__california__k8 seed=13 k=8 -> runs/tabm__california__k8/seed13
+[ OK ] seed=13 test score=-0.457994 best_step=9048 560s
+[RUN ] tabm__california__k8 seed=14 k=8 -> runs/tabm__california__k8/seed14
+[ OK ] seed=14 test score=-0.458832 best_step=8164 513s
+[DONE] tabm__california__k8: n=15 score=-0.45784 ± 0.00220 (-0.46203 ~ -0.45362) -> D:\作业\数据挖掘\repro\results\raw\tabm__california__k8.json

@@ -111,6 +111,22 @@ python scripts/run_eval.py --dataset churn      --model mlp  --seeds 0-14
 **实测耗时（CPU）**：churn 单种子约 172 s；california k=32 约 58–85 分钟/种子，
 15 种子约 20 小时。california 是唯一关键路径，必须夜间连续跑。
 
+**k 消融（E4，k∈{1,8,32}，与主结果同为 15 个种子 seed 0–14）**：除 `k` 外配置逐字节
+沿用官方 `0-evaluation`，输出 tag 加 `__k1` / `__k8`（k=32 即主结果 `tabm__<ds>`）：
+
+```bash
+export TABM_CPU_AFFINITY_MASK=0xFFF   # 本机绑 P 核，否则 E 核降速约 4 倍
+python scripts/run_eval.py --dataset churn      --model tabm --seeds 0-14 --k 1 --tag tabm__churn__k1 --resume
+python scripts/run_eval.py --dataset churn      --model tabm --seeds 0-14 --k 8 --tag tabm__churn__k8 --resume
+python scripts/run_eval.py --dataset california --model tabm --seeds 0-14 --k 1 --tag tabm__california__k1 --resume
+python scripts/run_eval.py --dataset california --model tabm --seeds 0-14 --k 8 --tag tabm__california__k8 --resume
+```
+
+`--resume` 会跳过已有 `report.json` 的种子并回填其历史耗时；新增种子的耗时计入总耗时。
+k=8（california）是这一步的关键路径。本次补齐 30 个缺失种子（churn k1/k8 各 5 个、california
+k1/k8 各 10 个）实测总墙钟 **2 小时 04 分**（2026-12-17 夜间，绑核 `0xFFF`；california k=8
+单种子 8–15 分钟，受机器负载影响波动）。补齐后各档 N=15，均值/标准差覆盖原汇总。
+
 ### 6.1 CatBoost 基线（GBDT，E2 第二个基线族）
 
 官方配置在 `third_party/tabr_catboost/<ds>/{0..14}.toml`（从 `tabular-dl-tabr` 的
@@ -118,11 +134,12 @@ python scripts/run_eval.py --dataset churn      --model mlp  --seeds 0-14
 
 ```bash
 python scripts/run_catboost.py --dataset california --seeds 0-14   # 约 6.5 分钟
-python scripts/run_catboost.py --dataset churn      --seeds 0-14   # 约 17–18 分钟
+python scripts/run_catboost.py --dataset churn      --seeds 0-14   # 约 4.5 分钟（绑核；早期批 17–18 分钟）
 ```
 
-输出写 `results/raw/catboost__<ds>.json`。与官方 `report.json` 的逐种子最大偏差：
-california 2.6e-9、churn 0；15 种子均值 0.429420±0.001219 / 0.858167±0.001718。
+输出写 `results/raw/catboost__<ds>.json`，同时把每个种子的 `predictions.npz` 写到
+`runs/catboost__<ds>/seed<N>/`（供 §6.3 次级指标复算，不改变任何分数）。与官方 `report.json` 的逐种子最大偏差：
+california 2.6e-9、churn 0；15 种子均值 0.429420±0.001219 / 0.858167±0.001718（重跑前后逐种子完全相等）。
 `TABM_CPU_AFFINITY_MASK=0xFFF` 同样生效（本机 E 核降速见差异表）。
 
 ### 6.2 调参缩减验证（churn，20/100 trials，可选）
@@ -141,13 +158,29 @@ TABM_CPU_AFFINITY_MASK=0xFFF python scripts/run_tuning.py runs/churn_tuning20.to
 平均约 8.8 分钟/trial，远超 35 分钟的早期预估）。最优验证分 0.875（官方 100 trials 0.874375），
 最优结构 5×160（官方 4×192）——最优配置不唯一，见报告 §5.7。
 
+### 6.3 次级指标复算（R²/MAE、ROC-AUC/Macro-F1/F1、混淆矩阵）
+
+不重新训练：读取每次运行已保存的 `predictions.npz`（CatBoost 的预测由
+`run_catboost.py` 落盘到 `runs/catboost__<ds>/seedN/predictions.npz`；MLP×5 与
+TabM×5 按 `results/raw/*_ensemble__<ds>.json` 记录的成员分组取平均），用
+`src/tabm_repro/metrics.py` 的独立实现计算，对照指导书 §5.3：
+
+```bash
+python scripts/run_secondary_metrics.py --dataset california   # R²/MAE/残差分位/按目标四分位 RMSE
+python scripts/run_secondary_metrics.py --dataset churn        # ROC-AUC/Macro-F1/正类 F1/两类召回/混淆矩阵
+```
+
+输出 `results/raw/secondary_metrics__<ds>.json`；不改主指标（RMSE / Accuracy）判定。
+
 ## 7. 出图
 
 ```bash
 python scripts/make_figures.py            # 数据不足的图会跳过并说明原因
 ```
 
-图只读 `results/raw/*.json` 与官方 `report.json`，不画任何示意数字。
+图只读 `results/raw/*.json` 与官方 `report.json`，不画任何示意数字。`fig4_k_sweep.png`
+（报告图 4）读取 k=1/8/32 三个汇总 JSON；其余图读取主结果与集成 JSON（`fig3_cost.png`
+对应报告图 5）。
 
 ## 8. 产物与判据
 
@@ -157,6 +190,7 @@ python scripts/make_figures.py            # 数据不足的图会跳过并说明
 | 差异表 | `docs/differences.md` | 每条差异有原因与影响 |
 | 事实卡 | `docs/paper-card.md` | 主张—证据映射可逐条查 |
 | 原始指标 | `results/raw/*.json` | 含每种子分数、参数量、best_step |
+| 次级指标 | `results/raw/secondary_metrics__*.json` | 由 `predictions.npz` 独立复算的 R²/MAE/ROC-AUC/F1/混淆矩阵/误差分布 |
 | 图表 | `results/figures/*.png` | 由脚本生成，不手改 |
 | 报告 | `docs/report.md` | 数字均可在上述文件查到 |
 

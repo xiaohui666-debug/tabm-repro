@@ -1,0 +1,32 @@
+[california] seed=0 rmse=0.430413 time=26.2s best_iter=3991
+[california] seed=1 rmse=0.430372 time=26.7s best_iter=3742
+[california] seed=2 rmse=0.430491 time=26.1s best_iter=3724
+[california] seed=3 rmse=0.427969 time=26.7s best_iter=3994
+[california] seed=4 rmse=0.429394 time=26.6s best_iter=3923
+[california] seed=5 rmse=0.429031 time=26.0s best_iter=3967
+[california] seed=6 rmse=0.427623 time=26.2s best_iter=3750
+[california] seed=7 rmse=0.430344 time=26.0s best_iter=3971
+[california] seed=8 rmse=0.431907 time=25.7s best_iter=3983
+[california] seed=9 rmse=0.427665 time=26.3s best_iter=3988
+[california] seed=10 rmse=0.428197 time=26.0s best_iter=3956
+[california] seed=11 rmse=0.429516 time=26.1s best_iter=3978
+[california] seed=12 rmse=0.429667 time=26.6s best_iter=3920
+[california] seed=13 rmse=0.428821 time=26.9s best_iter=3994
+[california] seed=14 rmse=0.429884 time=26.1s best_iter=3947
+[california] mean=-0.429420 ± 0.001219 -> D:\作业\数据挖掘\repro\results\raw\catboost__california.json
+[churn] seed=0 accuracy=0.860500 time=17.5s best_iter=121
+[churn] seed=1 accuracy=0.859000 time=17.4s best_iter=111
+[churn] seed=2 accuracy=0.856500 time=16.7s best_iter=87
+[churn] seed=3 accuracy=0.858000 time=9.7s best_iter=77
+[churn] seed=4 accuracy=0.860000 time=21.2s best_iter=148
+[churn] seed=5 accuracy=0.858000 time=17.9s best_iter=80
+[churn] seed=6 accuracy=0.857000 time=25.6s best_iter=89
+[churn] seed=7 accuracy=0.857500 time=21.5s best_iter=80
+[churn] seed=8 accuracy=0.860000 time=11.0s best_iter=108
+[churn] seed=9 accuracy=0.856500 time=10.9s best_iter=81
+[churn] seed=10 accuracy=0.858500 time=17.4s best_iter=132
+[churn] seed=11 accuracy=0.857000 time=25.3s best_iter=61
+[churn] seed=12 accuracy=0.859000 time=13.9s best_iter=118
+[churn] seed=13 accuracy=0.860500 time=33.0s best_iter=128
+[churn] seed=14 accuracy=0.854500 time=11.8s best_iter=74
+[churn] mean=0.858167 ± 0.001718 -> D:\作业\数据挖掘\repro\results\raw\catboost__churn.json

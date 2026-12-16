@@ -16,8 +16,8 @@ MLP×5 独立深度集成与 CatBoost（GBDT）为基线，通过逐种子配对
 结果显示：TabM(k=32) 在 california 上 RMSE 为 **0.4414 ± 0.0011**（论文 0.4414 ± 0.0012），
 比 MLP 的 0.4931 低 **10.48%**，15 个配对 **全部胜出**（t = 45.9）；churn 上 Accuracy 为
 **0.8613 ± 0.0013**（论文 0.8605 ± 0.0016），比 MLP 高 0.0061，同样 15/15 全胜。k 消融显示
-把 k 降到 1 时 TabM 退化为普通 MLP（california 0.4943 vs MLP 0.4936），说明增益确实来自
-隐式集成本身而非 backbone 或调参。与原文相比，数值整体落在 1σ 内，差异集中在运行环境
+把 k 降到 1 时 TabM 退化为普通 MLP（california 0.4920 vs 本机 MLP 0.4931，
+churn 0.8535 vs 0.8552，差均在种子波动内），说明增益确实来自隐式集成本身而非 backbone 或调参。与原文相比，数值整体落在 1σ 内，差异集中在运行环境
 （CPU、torch 2.5.1、AMP 自动关闭）导致的最优步数偏移。需要明确的是：**参数量结论成立、
 时间成本结论不成立**——k=32 在 california 上的训练耗时约为 MLP 的 145 倍；「与 GBDT 竞争」
 一条补做了 CatBoost 实测（照搬 `tabular-dl-tabr` 的官方配置）：california 上 TabM（0.4414）输给
@@ -202,8 +202,9 @@ Kaggle Churn Modelling（SuperDataScience 课程数据，`shrutimechlearn` 上�
 可见上游程序打印的分数与我们独立实现的指标是同一口径，后续所有表格引用的分数可信。
 
 需要说明的是，churn 的正类率仅 **20.4%**（test 为 407/2000），accuracy 必须和类别分布
-一起解读：主结果该种子在 test 上只把 222 个样本判为正类，少数类召回约 0.43，
-这是失衡数据上 accuracy 偏高的常见来源，不能单独当作"分类效果好"的证据。
+一起解读：15 个种子上 TabM 平均只把 229.0 个样本判为正类（正类召回 0.441），MLP 把 229.3 个
+判为正类（正类召回 0.426）——这是失衡数据上 accuracy 偏高的常见来源，不能单独当作
+"分类效果好"的证据（次级指标与混淆矩阵见 §4.6）。
 
 ### 3.4 基线与配置
 
@@ -236,8 +237,10 @@ Table 18 的数值，若自己重调一套配置，比较对象就变了；代�
 
 - **多种子**：每个配置跑 seed 0–14，与作者上报的种子编号一一对应，因此可以**逐种子配对**
   （paired comparison），而不是只比两个均值。
-- **指标**：回归用 RMSE（上游内部 score = −RMSE），分类用 Accuracy，直接读取上游
-  `report.json` 的 test 划分值。
+- **指标**：主指标回归用 RMSE（上游内部 score = −RMSE），分类用 Accuracy，直接读取上游
+  `report.json` 的 test 划分值。**次级指标（指导书 §5.3 要求）**另按同源预测独立复算：
+  回归补 R²、MAE、残差分位与按真实目标四分位分组 RMSE；分类补 ROC-AUC、Macro-F1、正类 F1、
+  两类召回与混淆矩阵（§4.6）。次级指标只作补充报告，不参与主指标判定。
 - **模型选择**：严格按上游逻辑，只用 **验证集** score 刷新最优权重（严格变大才刷新），
   patience = 16，训练结束后载回最优权重重算三集。**测试集从不参与选择**——这也是部分种子
   的 test 分数在训练末段轻微变差的原因，属于正确行为而非异常。
@@ -247,13 +250,13 @@ Table 18 的数值，若自己重调一套配置，比较对象就变了；代�
   脚本只改写配置顶格的 `seed`（消融时改 `[model].k`），其余内容逐字节不变。
 - **基线复跑（CatBoost）**：`scripts/run_catboost.py --dataset <ds> --seeds 0-14`，读取
   `third_party/tabr_catboost/<ds>/<seed>.toml`（官方 `2-evaluation` 原文件，15 个种子）。
-- **CatBoost 计时只记录、不参与成本对照**：本机 CatBoost 墙钟耗时明显高于官方记录（churn 每
-  种子约 40–150 s，官方 `report.json` 记 2 s），而 TabM/MLP 的计时是同一掩码下的同条件批次，
-  两者不可比，§5.3 的成本表仍只放 TabM 与 MLP。
+- **CatBoost 计时只记录、不参与成本对照**：本机 CatBoost 墙钟耗时仍高于官方记录（绑核批 churn
+  每种子约 10–33 s、15 种子共 271 s，官方 `report.json` 记约 2 s/种子），而 TabM/MLP 的计时是同一
+  掩码下的同条件批次；两者不可比，§5.3 的成本表仍只放 TabM 与 MLP。
 
 ### 3.6 与原文的差异
 
-完整差异表见 `docs/differences.md`（20 条，按"方法 / 实现细节 / 实验设置"三栏归类），要点如下。
+完整差异表见 `docs/differences.md`（21 条，按"方法 / 实现细节 / 实验设置"三栏归类），要点如下。
 
 表 4  主要差异（摘录）
 
@@ -265,7 +268,7 @@ Table 18 的数值，若自己重调一套配置，比较对象就变了；代�
 | 混合精度 | AMP 生效 | 自动关闭（上游逻辑） | `torch.cuda.is_available()` 为 False | 数值精度更高，种子级无法逐位复现 |
 | torch 版本 | 2.0.1 | 2.5.1+cpu | 2.0.1 在 Windows 下 `torch.save` 传反斜杠绝对路径报 `Parent directory does not exist`，checkpoint 存不下来 | 训练轨迹微差，早停步数不同，结构与超参不变 |
 | 调参 | 100/50/25 trials | 复用作者最优配置；churn 另做 20/100 trials 缩减验证（§5.7） | CPU 无法承担 100 trials × 15 种子 | california 仍不检验调参协议、换来「剥离调参差异」的纯粹比较；churn 已证 20 trials 即可达到官方同等的验证分 |
-| k 的取值 | 默认 32 | k ∈ {1, 8, 32}（k=1/8 分别 5、10 个种子） | 工期约束 | 趋势结论稳健；k=1/8 与 k=32 种子数不同，仅作趋势参考 |
+| k 的取值 | 默认 32 | k ∈ {1, 8, 32}（各 15 个种子，与主结果同批对齐） | 工期约束（k 消融已在 15 种子上补齐） | 趋势结论稳健，且各 k 档位与主结果同统计口径 |
 
 其中新增一条原表没有的差异：**执行环境的 CPU 混合架构**导致同一配置在白天与夜间的每轮耗时
 相差 4 倍（12.4 s vs 47 s），因此后续实验统一绑定性能核，并把掩码写入结果文件；该处理不影响
@@ -350,6 +353,54 @@ CatBoost 使用同一批种子、同一份划分，因此同样可以逐种子�
 需要说明边界：Table 18 中 california 更强的 TabR（0.4030）、MNCA（0.4239）、XGBoost（0.4327）、
 LightGBM（0.4352）本项目均未复现，主张 C 只覆盖 CatBoost 一个 GBDT 实现与两个数据集。
 
+### 4.6 次级指标、误差分布与混淆矩阵
+
+主指标之外，按指导书 §5.3 用同源 `predictions.npz` 独立复算补充指标（§3.5）。它们只用于解释
+主结果，不改变 RMSE / Accuracy 的判定；结果落在 `results/raw/secondary_metrics__*.json`。
+
+表 10  次级指标（15 种子 mean ± std；集成行为 3 个 5 成员组）
+
+| 模型 | california MAE ↓ | california R² ↑ | churn ROC-AUC ↑ | churn Macro-F1 ↑ | churn 正类 F1 ↑ |
+|---|---|---|---|---|---|
+| MLP | 0.3345 ± 0.0040 | 0.8135 ± 0.0037 | 0.8486 ± 0.0035 | 0.7289 ± 0.0127 | 0.5439 ± 0.0256 |
+| MLP×5 | 0.3283 ± 0.0004 | 0.8187 ± 0.0004 | 0.8537 ± 0.0013 | 0.7326 ± 0.0040 | 0.5500 ± 0.0062 |
+| TabM k=1 | 0.3291 ± 0.0058 | 0.8143 ± 0.0045 | 0.8476 ± 0.0040 | 0.7320 ± 0.0073 | 0.5515 ± 0.0146 |
+| TabM k=8 | 0.3014 ± 0.0025 | 0.8392 ± 0.0015 | 0.8555 ± 0.0026 | 0.7411 ± 0.0049 | 0.5655 ± 0.0091 |
+| TabM k=32 | **0.2895 ± 0.0014** | **0.8505 ± 0.0007** | **0.8594 ± 0.0012** | **0.7407 ± 0.0035** | **0.5639 ± 0.0067** |
+| TabM×5 | 0.2885 ± 0.0010 | 0.8514 ± 0.0006 | 0.8598 ± 0.0010 | 0.7382 ± 0.0027 | 0.5596 ± 0.0046 |
+| CatBoost | **0.2789 ± 0.0005** | **0.8586 ± 0.0008** | **0.8596 ± 0.0016** | 0.7283 ± 0.0052 | 0.5406 ± 0.0097 |
+
+（churn 的正类指流失用户，阈值 0.5 由 `np.round(prob)` 还原标签，与上游口径一致；ROC-AUC 直接
+用正类概率计算；Macro-F1 为两类 F1 的算术平均。）
+
+三点读数：
+
+1. **次级指标没有推翻主结论。** california 上 R² 与 RMSE 同向：TabM 0.8505 高于 MLP 0.8135，
+   CatBoost 0.8586 最高；k=1 的 0.8143 与 MLP 持平。churn 上 TabM 的 ROC-AUC 0.8594 在 15/15
+   种子上高于 MLP（均值 +0.0108），与 CatBoost 的 0.8596 基本打平；Macro-F1 0.7407 高于 MLP
+   0.7289（14/15）与 CatBoost 0.7283。不存在「主指标赢、次级指标翻盘」的情况。
+2. **误差集中在高目标值样本。** california 按真实目标四分位分组算 RMSE：TabM 四组依次为
+   0.296 / 0.311 / 0.375 / 0.674，MLP 为 0.344 / 0.348 / 0.423 / 0.744，CatBoost 为 0.301 /
+   0.310 / 0.362 / 0.648（Q1→Q4）。TabM 在各分位都优于 MLP，CatBoost 在高两档略优；三模型
+   的最难区都在最高四分位。残差（预测−真实）分位也显示重尾：TabM 的 5% / 50% / 95% 分位为
+   −0.753 / +0.037 / +0.597，左尾更长，对应高目标样本被低估。
+3. **churn 的 Accuracy 掩盖了类别失衡。** test 中正类仅 407/2000（20.4%）。表 11 的混淆矩阵
+   显示：TabM 正类召回 0.441、负类 0.969；MLP 0.426/0.965；CatBoost 0.410/0.973。三者对少数类
+   （流失）的识别都偏弱，0.86 的 Accuracy 主要来自多数类；正类 F1 仅 0.54–0.57、Macro-F1 约
+   0.73–0.74。这也是只报 Accuracy 会掩盖的事实（§3.3）。
+
+表 11  churn 混淆矩阵（test 2,000；15 种子均值，行=真实、列=预测）
+
+| 模型 | TN | FP | FN | TP | 正类召回 | 负类召回 |
+|---|---|---|---|---|---|---|
+| MLP | 1537.1 | 55.9 | 233.6 | 173.4 | 0.426 | 0.965 |
+| MLP×5 | 1540.3 | 52.7 | 232.7 | 174.3 | 0.428 | 0.967 |
+| TabM k=1 | 1526.6 | 66.4 | 226.6 | 180.4 | 0.443 | 0.958 |
+| TabM k=8 | 1538.4 | 54.6 | 225.0 | 182.0 | 0.447 | 0.966 |
+| TabM k=32 | 1543.3 | 49.7 | 227.7 | 179.3 | 0.441 | 0.969 |
+| TabM×5 | 1542.7 | 50.3 | 229.3 | 177.7 | 0.437 | 0.968 |
+| CatBoost | 1549.4 | 43.6 | 240.1 | 166.9 | 0.410 | 0.973 |
+
 ## 5 深入分析与可选扩展
 
 ### 5.1 k 的敏感性：把 k 调到 1 会发生什么
@@ -357,23 +408,27 @@ LightGBM（0.4352）本项目均未复现，主张 C 只覆盖 CatBoost 一个 G
 这是本次复现最有价值的一组补充，因为论文没有单独报告 k=1 的退化对照。同一批种子、同一配置，
 只改 `[model].k`：
 
-表 7  k 消融（california 为 5 个种子，churn 为 10 个种子；同批种子对齐）
+表 7  k 消融（15 个种子 seed 0–14；各档同种子对齐）
 
 | 数据集 | k=1 | k=8 | k=32 | 单调性 |
 |---|---|---|---|---|
-| california（RMSE ↓） | 0.4943 ± 0.0080 | 0.4579 ± 0.0026 | **0.4421 ± 0.0011** | 5/5 严格单调 |
-| churn（Accuracy ↑） | 0.8535 ± 0.0025 | 0.8607 ± 0.0015 | **0.8608 ± 0.0013** | 10/10 单调（后段饱和） |
+| california（RMSE ↓） | 0.4920 ± 0.0059 | 0.4578 ± 0.0022 | **0.4414 ± 0.0011** | 15/15 严格单调 |
+| churn（Accuracy ↑） | 0.8535 ± 0.0024 | 0.8602 ± 0.0016 | **0.8613 ± 0.0013** | k1→k8 15/15；k8→k32 8/15 改善（饱和） |
 | 参数量（california） | 326,809 | 352,072 | 438,688 | 随 k 缓慢增长 |
 | 参数量（churn） | 116,178 | 133,776 | 194,112 | 同上 |
 
+![图 4  k 消融曲线（15 种子 mean±std；虚线为论文 Table 18 TabM k=32 参照）](../results/figures/fig4_k_sweep.png)
+
 三个可以直接引用的结论：
 
-1. **k=1 的 TabM ≈ 普通 MLP**。california 上 k=1 为 0.4943，官方调参 MLP 为 0.4936，差 0.0008，
-   落在种子波动内。也就是说，把集成关掉之后，TabM 没有任何「额外魔法」——它就是一个 MLP。
-2. **增益来自集成，而非 backbone 或调参**。既然 k=1 与 MLP 打平，那么 k=1→32 拿到的 0.0523
-   （10.6%）就只能归因于 k 路子模型的隐式集成。这构成了论文主张 E 的直接证据。
-3. **收益递减，且饱和点随数据集不同**。california 上 k=1→8 降低 0.0365、k=8→32 再降 0.0158，
-   到 32 仍在改善；churn 上 k=1→8 提升 0.0073，k=8→32 只再提升 0.0001，实质已饱和。
+1. **k=1 的 TabM ≈ 普通 MLP**。california 上 k=1 为 0.4920，本机 MLP 为 0.4931（官方公开 15 种子
+   均值 0.4948），差 −0.0011、10/15 种子 k=1 更低；churn 上 k=1 为 0.8535，MLP 为 0.8552，
+   差 −0.0017、仅 4/15 胜出。两处差都在种子波动内——把集成关掉后，TabM 就是一个单模型。
+2. **增益来自集成，而非 backbone 或调参**。既然 k=1 与 MLP 无显著差异，那么 k=1→32 拿到的
+   0.0506（相对 k=1 降低 10.3%）就只能归因于 k 路子模型的隐式集成。这构成了主张 E 的直接证据。
+3. **收益递减，且饱和点随数据集不同**。california 上 k=1→8 降低 0.0342（15/15）、k=8→32 再降
+   0.0164（15/15），到 32 仍在改善；churn 上 k=1→8 提升 0.0067（15/15），k=8→32 均值只再升
+   0.0011，且逐种子 8/15 改善、4 平、3 降，已进入饱和（不再单调）。
 
 关于两个数据集饱和点不同，我倾向的解释是**指标粒度差异**：churn 用 Accuracy，测试集 2,000 条，
 0.001 的差别只对应 2 条样本，分辨率本身就粗，天花板也低；california 用连续型 RMSE，对集成带来
@@ -407,7 +462,7 @@ LightGBM（0.4352）本项目均未复现，主张 C 只覆盖 CatBoost 一个 G
 | TabM k=8 | 352,072 / 133,776 | 8.92 分钟 | 0.41 分钟 |
 | TabM k=32 | 438,688 / 194,112 | **59.60 分钟** | **1.85 分钟** |
 
-![图 4  参数效率：参数量与单次训练耗时（双对数）](../results/figures/fig3_cost.png)
+![图 5  参数效率：参数量与单次训练耗时（双对数）](../results/figures/fig3_cost.png)
 
 结论必须分两个方向说：
 
@@ -428,8 +483,8 @@ LightGBM（0.4352）本项目均未复现，主张 C 只覆盖 CatBoost 一个 G
 
 ### 5.4 稳定性
 
-标准差随 k 单调下降：california 0.00795（k=1）→ 0.00264（k=8）→ 0.00107（k=32），32 个子模型
-把种子间波动压到了单子模型的 1/7.4；churn 0.00248 → 0.00155 → 0.00128。同一指标下 TabM 的
+标准差随 k 单调下降：california 0.00592（k=1）→ 0.00220（k=8）→ 0.00107（k=32），32 个子模型
+把种子间波动压到了单子模型的 1/5.5；churn 0.00242 → 0.00161 → 0.00128（1/1.9）。同一指标下 TabM 的
 标准差也只有 MLP 的 1/4.5（california）与 1/2.0（churn）。对工程落地而言，**波动小往往比均值
 高更有价值**——它意味着调一次参、训一次模型，结果更少依赖抽到哪个种子。
 
@@ -448,8 +503,8 @@ test 分数从来不回落，才是需要警惕的信号**——那往往意味�
 ### 5.6 稳定性的代价
 
 集成收益不是免费的。k 从 1 增到 32，california 的训练耗时从 0.69 分钟涨到 59.60 分钟——约 86 倍，
-而 RMSE 只从 0.4943 降到 0.4421（10.6%）。若按「每单位算力换取的精度」衡量，k=8 是这条曲线上的
-拐点：california 上 k=1→8 花 8.92 分钟换来 0.0365 的降低，而 k=8→32 花 50 分钟只再换 0.0158。
+而 RMSE 只从 0.4920 降到 0.4414（10.3%）。若按「每单位算力换取的精度」衡量，k=8 是这条曲线上的
+拐点：california 上 k=1→8 花 8.92 分钟换来 0.0342 的降低，而 k=8→32 花 50 分钟只再换 0.0164。
 这也是论文把默认值定在 32 而非更高、同时允许大 k 只在小数据上使用的现实原因。
 
 ### 5.7 调参阶段的缩减验证：churn 20/100 trials
@@ -460,7 +515,7 @@ churn 上补做了一次缩减验证：配置取官方 `exp/tabm/churn/0-tuning.
 全部不变（`configs/e4_churn_tuning_20trials.toml`），用 `scripts/run_tuning.py` 绑性能核
 （`0xFFF`）在 CPU 上跑完 20 个 trial（`results/raw/e4_churn_tuning20.json`）。
 
-表 10  官方 100 trials 与本次 20 trials 的最优配置对照
+表 12  官方 100 trials 与本次 20 trials 的最优配置对照
 
 | 项 | 官方 100 trials | 本次 20 trials |
 |---|---|---|
@@ -541,7 +596,8 @@ ROC-AUC 指标（TabReD 那 8 个数据集）、超大规模数据、XGBoost/Lig
    方法不利的结果——这是诚实的价格，不是缺陷。
 6. **仍未做**：XGBoost、LightGBM 与其余 10+ 个 DL 基线未复现；调参协议只在 churn 上跑了
    20/100 trials 缩减验证（§5.7），california 未重跑、主结果仍复用官方配置；CatBoost 在本机
-   churn 的墙钟耗时（约 40–150 s/种子）远慢于官方记录的 2 s，故不进入 §5.3 成本表。
+   churn 的墙钟耗时（绑核重跑约 10–33 s/种子、15 种子共 271 s；早期未绑核批 1052 s）仍慢于官方记录的
+  约 2 s，故不进入 §5.3 成本表。
 
 ## 7 结论
 
@@ -549,8 +605,9 @@ ROC-AUC 指标（TabReD 那 8 个数据集）、超大规模数据、XGBoost/Lig
 
 - **RQ1（性能）**：成立。california 上 TabM 比 MLP 低 10.48%（0.4414 vs 0.4931），churn 上高
   0.61 个百分点（0.8613 vs 0.8552），两个数据集各 15 个同号种子**全部胜出**，配对 t 为 45.9 与 8.0。
-- **RQ2（k 的作用）**：成立且带条件。california 上 k=1→8→32 单调改善（0.4943 → 0.4579 → 0.4421），
-  到 32 仍在涨；churn 上 k=8 即饱和（0.8607 → 0.8608）。收益递减成立，饱和点随指标粒度变化。
+- **RQ2（k 的作用）**：成立且带条件。california 上 k=1→8→32 逐种子 15/15 单调改善（0.4920 →
+  0.4578 → 0.4414），到 32 仍在涨；churn 上 k=8→32 均值仅再升 0.0011，逐种子 8/15 改善、4 平、
+  3 降（0.8602 → 0.8613），已饱和。收益递减成立，饱和点随指标粒度变化。
 - **RQ3（成本）**：**一半成立**。参数维度成立——TabM k=32 只用 32 个独立 MLP 的 31%（california）
   与 0.21%（churn）；时间维度**不成立**——california 上约为 MLP 的 145 倍，churn 上约 2.7 倍。
 - **RQ4（偏差）**：可解释。八行主结果均在论文 1σ 内，偏差来自环境（CPU、torch 版本、AMP 关闭）
@@ -600,9 +657,16 @@ python scripts/run_eval.py --dataset california --model mlp  --seeds 0-14
 python scripts/run_eval.py --dataset churn      --model tabm --seeds 0-14
 python scripts/run_eval.py --dataset churn      --model mlp  --seeds 0-14
 
-# 2. k 消融
-python scripts/run_eval.py --dataset california --model tabm --seeds 0-4 --k 1 --tag tabm__california__k1
-python scripts/run_eval.py --dataset california --model tabm --seeds 0-4 --k 8 --tag tabm__california__k8
+# 2. k 消融（k∈{1,8,32} 各 15 种子；k=32 即主结果）
+export TABM_CPU_AFFINITY_MASK=0xFFF
+python scripts/run_eval.py --dataset california --model tabm --seeds 0-14 --k 1 --tag tabm__california__k1 --resume
+python scripts/run_eval.py --dataset california --model tabm --seeds 0-14 --k 8 --tag tabm__california__k8 --resume
+python scripts/run_eval.py --dataset churn      --model tabm --seeds 0-14 --k 1 --tag tabm__churn__k1 --resume
+python scripts/run_eval.py --dataset churn      --model tabm --seeds 0-14 --k 8 --tag tabm__churn__k8 --resume
+
+# 2.5 次级指标复算（R²/MAE、ROC-AUC/Macro-F1/F1/混淆矩阵；读取 predictions.npz，不重训）
+python scripts/run_secondary_metrics.py --dataset california
+python scripts/run_secondary_metrics.py --dataset churn
 
 # 3. CatBoost 基线（GBDT，官方 tabular-dl-tabr 配置，15 种子）
 python scripts/run_catboost.py --dataset california --seeds 0-14
@@ -629,11 +693,13 @@ python scripts/make_flowchart.py && python scripts/make_figures.py
 | `results/raw/catboost__california.json` / `catboost__churn.json` | 基线 2（CatBoost / GBDT，官方 `tabular-dl-tabr` 配置）15 种子 |
 | `third_party/tabr_catboost/<ds>/*.toml` / `*.report.json` | 官方 CatBoost 配置（15 种子）与官方逐种子结果（对照用） |
 | `results/raw/mlp_ensemble__*.json` / `tabm_ensemble__*.json` | 显式 5 成员集成（3 组） |
-| `results/raw/tabm__*__k1/k8.json` | k 消融（california 5 种子、churn 10 种子） |
+| `results/raw/tabm__*__k1/k8.json` | k 消融（各 15 种子：seed 0–14，与主结果同批） |
+| `results/raw/secondary_metrics__california.json` / `__churn.json` | 次级指标：R²/MAE/残差分位/分组 RMSE；ROC-AUC/Macro-F1/正类 F1/召回/混淆矩阵（逐种子） |
 | `results/raw/*__timing.json` | 同掩码计时批次（含 `cpu_affinity_mask`） |
 | `results/raw/e1_data_check__california.json` / `__churn.json` | E1 四项核验结果（回归复算 RMSE、分类复算 accuracy） |
 | `results/raw/e4_churn_tuning20.json` | churn 调参缩减验证（20 trials 验证分、最优配置与官方 100 trials 对照） |
 | `results/figures/fig0_pipeline.png` | 自绘方法流程图 |
 | `results/figures/fig1_main_scores.png` | 主结果与论文参照 |
 | `results/figures/fig2_seed_pairing.png` | 同种子配对散点 |
-| `results/figures/fig3_cost.png` | 参数—耗时关系 |
+| `results/figures/fig3_cost.png` | 参数—耗时关系（图 5） |
+| `results/figures/fig4_k_sweep.png` | k 消融曲线（图 4；k=1/8/32 各 15 种子） |
