@@ -28,10 +28,11 @@
 
 | 项 | 内容 |
 |---|---|
-| 数据集 | TabM 论文配套数据（78 个表格数据集，本项目使用 `california`、`churn`） |
+| 数据集 | TabM 论文配套数据：论文共 46 个数据集（38 个主基准 + 8 个 TabReD）；`data.tar` 覆盖 38 个主基准，本项目使用其中 `california`、`churn` |
 | 分发地址 | `huggingface.co/datasets/rototoHF/tabm-data` → `data.tar` |
 | 大小 / 校验 | 1,034,147,840 字节 / SHA-256 `d8038250…485d`（与 HF LFS oid 一致） |
-| 原始出处 | `california` 来自 1990 年美国人口普查；`churn` 为运营商客户流失数据，均由上游打包分发 |
+| 原始出处 | `california` 来自 1990 年美国人口普查汇总（StatLib，Pace & Barry, 1997）；`churn` 来自 Kaggle Churn Modelling（SuperDataScience 课程数据）；上游数据包声明不额外施加新许可限制 |
+| 原始许可 | `california` 原页未声明；`churn` 原页标注 Unknown（见 `data/README.md` 数据卡与报告表 2） |
 | 是否入库 | **否**。仅提交下载方式与哈希，见 `data/README.md` |
 | 隐私 | 两者均为公开的脱敏表格数据，不含个人身份信息 |
 
@@ -60,12 +61,14 @@
 
 ## 六、明确未做的事（避免误读）
 
-- 未复现论文全部 40+ 数据集，只做 2 个（`california`、`churn`），原因见差异表 D1。
+- 未复现论文全部 46 个数据集（38 主基准 + 8 TabReD），只做 2 个（`california`、`churn`），原因见差异表 D1。
 - GBDT 基线**仅补齐 CatBoost**：上游 `exp/` 不含 GBDT 实现，CatBoost 按论文附录 D.17 指向的
   同团队仓库 `tabular-dl-tabr` 官方配置重跑（逐种子与官方一致）；XGBoost / LightGBM 与其余
   DL 基线仍未复现，见差异表 D2、D16。第二个基线的演化过程为：MLP×5 独立深集成（同族，
   只算一个基线族）→ 补 CatBoost 后满足"两个异族基线"。
-- 未重跑调参阶段（Optuna 100/50/25 trials），直接复用作者搜索结果中的最优配置，见 D17。
+- 调参阶段只做了缩减验证：`churn` 用官方搜索空间跑 20/100 trials（CPU 2 h 55 min），最优验证
+  分 0.875 与官方 100 trials 的 0.874375 持平，但最优配置结构不同（5×160 对 4×192），
+  `california` 未重跑、主结果仍复用作者最优配置，见 D17。
 - 未追平论文的绝对数值（TabM / MLP）：CPU 与 GPU 的早停步数不同，允许存在小偏差，差异已量化；
   CatBoost 与官方逐种子一致，见 D16。
 

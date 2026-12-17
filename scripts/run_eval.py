@@ -209,6 +209,12 @@ def main() -> int:
         if all(v is not None for v in wall.values()):
             total = previous.get("wall_seconds_total", total)
 
+    # 追加种子场景：旧汇总的 total 只含旧种子耗时，直接沿用会漏掉本次新跑的
+    # 种子；故 --resume 时以"全部种子墙钟之和"作为总耗时（与既有文件口径一致：
+    # 原 total 即各 seed 墙钟之和，仅差不到 1 秒的循环间隙）。
+    if args.resume and all(v is not None for v in wall.values()):
+        total = round(sum(wall.values()), 1)
+
     summary = summarize_reports(reports)
     summary.update(
         {

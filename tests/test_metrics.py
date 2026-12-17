@@ -5,7 +5,18 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from tabm_repro.metrics import accuracy, probs_to_labels, regression_score, rmse
+from tabm_repro.metrics import (
+    accuracy,
+    confusion_matrix,
+    f1_score,
+    macro_f1,
+    mae,
+    probs_to_labels,
+    r2,
+    regression_score,
+    rmse,
+    roc_auc,
+)
 
 
 def test_rmse_known_value() -> None:
@@ -74,3 +85,73 @@ def test_probs_to_labels_multiclass_uses_argmax() -> None:
 def test_probs_to_labels_rejects_unknown_task() -> None:
     with pytest.raises(ValueError, match="不支持的任务类型"):
         probs_to_labels(np.array([0.5]), "regression")
+
+
+def test_mae_known_value() -> None:
+    y_true = np.array([1.0, 2.0, 3.0])
+    y_pred = np.array([1.5, 2.0, 2.0])
+    assert mae(y_true, y_pred) == pytest.approx(0.5)
+
+
+def test_r2_known_value() -> None:
+    """y=[1,2,3], pred=[1,2,4]：SS_res=1, SS_tot=2 → R^2=0.5。"""
+    y_true = np.array([1.0, 2.0, 3.0])
+    y_pred = np.array([1.0, 2.0, 4.0])
+    assert r2(y_true, y_pred) == pytest.approx(0.5)
+
+
+def test_r2_perfect_is_one() -> None:
+    y = np.array([0.5, -1.5, 2.0])
+    assert r2(y, y) == pytest.approx(1.0)
+
+
+def test_r2_rejects_constant_target() -> None:
+    with pytest.raises(ValueError, match="R\\^2 无定义"):
+        r2(np.ones(4), np.array([1.0, 0.9, 1.1, 1.0]))
+
+
+def test_roc_auc_perfect_and_reversed() -> None:
+    y = np.array([0, 0, 1, 1])
+    assert roc_auc(y, np.array([0.1, 0.2, 0.8, 0.9])) == pytest.approx(1.0)
+    assert roc_auc(y, np.array([0.9, 0.8, 0.2, 0.1])) == pytest.approx(0.0)
+
+
+def test_roc_auc_known_without_ties() -> None:
+    """3 对 (pos, neg) 中正类胜出 2 对 → AUC = 2/3。"""
+    y = np.array([0, 0, 1, 1])
+    scores = np.array([0.1, 0.4, 0.35, 0.8])
+    assert roc_auc(y, scores) == pytest.approx(0.75)
+
+
+def test_roc_auc_ties_take_average_rank() -> None:
+    assert roc_auc(np.array([0, 1]), np.array([0.5, 0.5])) == pytest.approx(0.5)
+
+
+def test_roc_auc_rejects_single_class() -> None:
+    with pytest.raises(ValueError, match="同时包含 0 和 1"):
+        roc_auc(np.array([0, 0]), np.array([0.1, 0.2]))
+
+
+def test_f1_known_value() -> None:
+    """tp=1, fp=1, fn=1 → F1 = 0.5。"""
+    y_true = np.array([1, 1, 0, 0])
+    y_pred = np.array([1, 0, 1, 0])
+    assert f1_score(y_true, y_pred) == pytest.approx(0.5)
+
+
+def test_f1_zero_division_returns_zero() -> None:
+    assert f1_score(np.array([0, 0]), np.array([0, 0])) == 0.0
+
+
+def test_macro_f1_known_value() -> None:
+    y_true = np.array([1, 1, 0, 0])
+    y_pred = np.array([1, 0, 1, 0])
+    assert macro_f1(y_true, y_pred) == pytest.approx(0.5)
+
+
+def test_confusion_matrix_layout() -> None:
+    """行=真实、列=预测：[[TN, FP], [FN, TP]]。"""
+    y_true = np.array([1, 1, 0, 0, 0])
+    y_pred = np.array([1, 0, 1, 0, 0])
+    cm = confusion_matrix(y_true, y_pred)
+    assert cm.tolist() == [[2, 1], [1, 1]]

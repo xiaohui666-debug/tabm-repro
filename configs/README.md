@@ -27,6 +27,11 @@ python scripts/export_configs.py --dataset california --model tabm \
 | `e2_mlp_churn/seed0..14.toml` | E2 基线 | MLP（k=1） | churn | 15 |
 | `e3_tabm_california/seed0..14.toml` | E3 主方法 | TabM（k=32） | california | 15 |
 | `e3_tabm_churn/seed0..14.toml` | E3 主方法 | TabM（k=32） | churn | 15 |
+| `e4_churn_tuning_20trials.toml` | E4 调参流程验证 | TabM（k=32） | churn | 1 |
+
+`e4_churn_tuning_20trials.toml` 逐字节复制官方 `exp/tabm/churn/0-tuning.toml`，仅把
+`n_trials` 从 100 改为 20；搜索空间、sampler、数据路径均未改动，用于验证官方 Optuna 调参
+流程可在 CPU 上跑通（与作者 100 trials 结果对比，见 `docs/differences.md` D17）。
 
 全部 15 个种子与论文"多数情况 15 个随机种子"的口径一致（论文附录 D.2），
 `seed` 取值 0–14 与作者公开的 `exp/` 参照结果逐一对应，可做同种子配对比对。

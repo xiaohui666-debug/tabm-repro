@@ -276,16 +276,109 @@ def fig_cost(repro: dict[str, dict[str, Any]]) -> Path | None:
     return out
 
 
+def fig_k_sweep(repro: dict[str, dict[str, Any]]) -> Path | None:
+    """图 4：k 消融曲线——只改 ``[model].k`` 时指标随子模型数 k 的变化。
+
+    数据全部取自 ``results/raw/tabm__<ds>__k1 / __k8`` 与主结果
+    ``tabm__<ds>``（k=32）；每个点带 15 种子样本标准差误差棒。k=32 处另画
+    论文 Table 18 的 TabM 参照虚线（论文没有报告 k=1/8，故只能画 k=32 一点）。
+    """
+    sources = ((1, "tabm__{ds}__k1"), (8, "tabm__{ds}__k8"), (32, "tabm__{ds}"))
+    panels: list[tuple[str, list[tuple[int, float, float, int]]]] = []
+    for dataset in DATASETS:
+        points: list[tuple[int, float, float, int]] = []
+        for k, tpl in sources:
+            summary = repro.get(tpl.format(ds=dataset))
+            if summary is None:
+                continue
+            points.append(
+                (
+                    k,
+                    to_report_scale(dataset, summary["mean"]),
+                    summary["std"],
+                    int(summary["n"]),
+                )
+            )
+        if points:
+            panels.append((dataset, points))
+
+    if not panels:
+        print("[skip] fig4：results/raw 尚无 k 消融汇总")
+        return None
+
+    fig, axes = plt.subplots(1, len(panels), figsize=(4.8 * len(panels), 4.0))
+    if len(panels) == 1:
+        axes = [axes]
+    for ax, (dataset, points) in zip(axes, panels, strict=True):
+        metric, _ = DATASETS[dataset]
+        xs = [p[0] for p in points]
+        ys = [p[1] for p in points]
+        errs = [p[2] for p in points]
+        ax.errorbar(
+            xs,
+            ys,
+            yerr=errs,
+            marker="o",
+            markersize=6,
+            capsize=4,
+            linewidth=1.8,
+            color=COLORS["tabm"],
+            label="本复现（15 种子 mean±std）",
+        )
+        for k, mean, _err, n in points:
+            ax.annotate(
+                f"{mean:.4f}\n(n={n})",
+                (k, mean),
+                textcoords="offset points",
+                xytext=(0, 14),
+                ha="center",
+                fontsize=8,
+            )
+        ref = PAPER_REF.get(("tabm", dataset))
+        if ref is not None:
+            ax.axhline(
+                ref[0],
+                linestyle="--",
+                linewidth=1.2,
+                color="black",
+                label="论文 Table 18 TabM（k=32）",
+            )
+        ax.margins(y=0.18)  # 给误差棒与数值标注留白，避免贴边被裁切
+        ax.set_xscale("log", base=2)
+        ax.set_xticks(xs)
+        ax.set_xticklabels([str(x) for x in xs])
+        ax.set_xlabel("子模型数 k（对数刻度）")
+        ax.set_ylabel(metric)
+        ax.set_title(f"{dataset}（{metric}，k 消融）")
+        ax.grid(alpha=0.3)
+        ax.legend(fontsize=8, frameon=False)
+
+    fig.tight_layout()
+    out = FIG / "fig4_k_sweep.png"
+    fig.savefig(out, dpi=300, bbox_inches="tight")
+    plt.close(fig)
+    print(f"[ok  ] {out.relative_to(REPO)}")
+    return out
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--only", choices=["fig1", "fig2", "fig3"], default=None, help="只生成指定图"
+        "--only",
+        choices=["fig1", "fig2", "fig3", "fig4"],
+        default=None,
+        help="只生成指定图",
     )
     args = parser.parse_args()
 
     FIG.mkdir(parents=True, exist_ok=True)
     repro = load_repro()
-    builders = {"fig1": fig_main, "fig2": fig_pairing, "fig3": fig_cost}
+    builders = {
+        "fig1": fig_main,
+        "fig2": fig_pairing,
+        "fig3": fig_cost,
+        "fig4": fig_k_sweep,
+    }
     selected = [args.only] if args.only else list(builders)
     made = [builders[name](repro) for name in selected]
     print(f"[DONE] 生成 {sum(p is not None for p in made)}/{len(selected)} 张图")

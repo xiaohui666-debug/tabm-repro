@@ -149,13 +149,13 @@ def run_seed(
     shutil.rmtree(train_dir, ignore_errors=True)
 
     if task_type == "regression":
-        pred = model.predict(frames["test"]) * y_std + y_mean
-        value = rmse(y["test"], pred)
+        preds = {part: model.predict(frames[part]) * y_std + y_mean for part in PARTS}
+        value = rmse(y["test"], preds["test"])
         score = -value
         metric = "rmse"
     else:
-        probs = model.predict_proba(frames["test"])[:, 1]
-        labels = probs_to_labels(probs, task_type)
+        preds = {part: model.predict_proba(frames[part])[:, 1] for part in PARTS}
+        labels = probs_to_labels(preds["test"], task_type)
         value = accuracy(y["test"], labels)
         score = value
         metric = "accuracy"
@@ -167,6 +167,11 @@ def run_seed(
         "metric": metric,
         "wall_seconds": round(wall, 2),
         "best_iteration": int(model.get_best_iteration()),
+        # 训练后立即取出各划分的预测，供次级指标独立复算（R²/ROC-AUC/F1）。
+        # 不写进汇总 JSON，main() 里落盘为 predictions.npz。
+        "predictions": {
+            part: np.asarray(arr, dtype=np.float32) for part, arr in preds.items()
+        },
     }
 
 
@@ -190,6 +195,9 @@ def main() -> int:
     frames, cat_features = build_frames(x_num, x_cat)
 
     rows = []
+    pred_root = (
+        REPO / "third_party" / "tabm" / "paper" / "runs" / f"catboost__{args.dataset}"
+    )
     for seed in seeds:
         config = tomli.loads(
             (CONFIG_ROOT / args.dataset / f"{seed}.toml").read_text(encoding="utf-8")
@@ -203,6 +211,10 @@ def main() -> int:
             seed,
             LOG_ROOT / f"{args.dataset}_seed{seed}.log",
         )
+        preds = row.pop("predictions")
+        out_dir = pred_root / f"seed{seed}"
+        out_dir.mkdir(parents=True, exist_ok=True)
+        np.savez(out_dir / "predictions.npz", **preds)
         rows.append(row)
         print(
             f"[{args.dataset}] seed={seed} {row['metric']}={row['value']:.6f} "
