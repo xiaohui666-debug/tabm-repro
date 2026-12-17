@@ -1,0 +1,14 @@
+{
+  "dataset": "churn",
+  "model": "mlp",
+  "k": null,
+  "seed": 0,
+  "n_test": 2000,
+  "repeats": 7,
+  "cpu_affinity_mask": "0xFFF",
+  "device": "cpu",
+  "inference_seconds": 0.0315,
+  "evaluate_seconds": 0.0451,
+  "end_to_end_seconds": 0.0465,
+  "note": "中位数；checkpoint 复用训练产物，未重新训练；与表 9 同掩码 0xFFF"
+}

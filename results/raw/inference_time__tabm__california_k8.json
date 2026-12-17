@@ -1,0 +1,14 @@
+{
+  "dataset": "california",
+  "model": "tabm",
+  "k": 8,
+  "seed": 0,
+  "n_test": 4128,
+  "repeats": 5,
+  "cpu_affinity_mask": "0xFFF",
+  "device": "cpu",
+  "inference_seconds": 0.0798,
+  "evaluate_seconds": 0.0795,
+  "end_to_end_seconds": 0.0843,
+  "note": "中位数；checkpoint 复用训练产物，未重新训练；与表 9 同掩码 0xFFF"
+}
