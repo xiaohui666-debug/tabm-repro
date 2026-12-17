@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
 import os
 import subprocess
 import sys
@@ -28,6 +29,15 @@ from tabm_repro.experiments import rewrite_config, summarize_reports
 REPO = Path(__file__).resolve().parents[1]
 PAPER = REPO / "third_party" / "tabm" / "paper"
 RAW = REPO / "results" / "raw"
+
+# 规范 §3.6：正式代码用 logging 记录阶段、参数摘要与指标；print 仅保留
+# 面向用户的简短进度提示（[RUN]/[OK]/[FAIL] 等）。这里把两者分开：
+# logger 输出结构化留档信息，print 只负责交互式终端反馈。
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+)
+logger = logging.getLogger("tabm_repro.run_eval")
 
 
 def apply_cpu_affinity() -> int | None:
@@ -49,7 +59,7 @@ def apply_cpu_affinity() -> int | None:
     try:
         mask = int(raw, 0)
     except ValueError:
-        print(f"[WARN] TABM_CPU_AFFINITY_MASK 无法解析为整数：{raw}")
+        logger.warning("TABM_CPU_AFFINITY_MASK 无法解析为整数：%s", raw)
         return None
 
     import ctypes
@@ -62,7 +72,7 @@ def apply_cpu_affinity() -> int | None:
     kernel32.SetProcessAffinityMask.restype = ctypes.c_int
     handle = kernel32.GetCurrentProcess()
     if not kernel32.SetProcessAffinityMask(handle, mask):
-        print(f"[WARN] 设置亲和性失败：{ctypes.get_last_error()}")
+        logger.warning("设置亲和性失败：%s", ctypes.get_last_error())
         return None
     return mask
 
@@ -101,14 +111,26 @@ def main() -> int:
     )
     args = parser.parse_args()
 
+    # 参数摘要：留档本次运行的完整口径（数据集/模型/k/种子范围/标签）。
+    logger.info(
+        "启动 %s：dataset=%s model=%s seeds=%s k=%s tag=%s dry_run=%s",
+        "run_eval",
+        args.dataset,
+        args.model,
+        args.seeds,
+        args.k,
+        args.tag or f"{args.model}__{args.dataset}",
+        args.dry_run,
+    )
+
     if not PAPER.is_dir():
-        print(f"找不到上游论文目录：{PAPER}（先跑 scripts/fetch_upstream.py）")
+        logger.error("找不到上游论文目录：%s（先跑 scripts/fetch_upstream.py）", PAPER)
         return 1
 
     tag = args.tag or f"{args.model}__{args.dataset}"
     src_dir = PAPER / "exp" / args.model / args.dataset / "0-evaluation"
     if not src_dir.is_dir():
-        print(f"找不到官方评估配置目录：{src_dir}")
+        logger.error("找不到官方评估配置目录：%s", src_dir)
         return 1
 
     seeds = parse_seeds(args.seeds)
@@ -124,7 +146,7 @@ def main() -> int:
     for seed in seeds:
         src_cfg = src_dir / f"{seed}.toml"
         if not src_cfg.is_file():
-            print(f"[FAIL] 缺少官方配置 {src_cfg}")
+            logger.error("缺少官方配置 %s", src_cfg)
             return 1
 
         text = rewrite_config(src_cfg.read_text(encoding="utf-8"), seed=seed, k=args.k)
@@ -174,7 +196,7 @@ def main() -> int:
             proc = subprocess.run(cmd, cwd=PAPER, stdout=log, stderr=subprocess.STDOUT)
         elapsed = time.time() - t0
         if proc.returncode != 0:
-            print(f"[FAIL] seed={seed} 退出码 {proc.returncode}，见 {log_path}")
+            logger.error("seed=%d 退出码 %d，见 %s", seed, proc.returncode, log_path)
             return 1
 
         report = json.loads((out_dir / "report.json").read_text(encoding="utf-8"))
@@ -238,6 +260,17 @@ def main() -> int:
         json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8"
     )
 
+    # 指标摘要：以 logging 留档最终统计口径（均值/标准差/极值/种子数）。
+    logger.info(
+        "完成 %s: n=%d score=%.5f ± %.5f (%.5f ~ %.5f) -> %s",
+        tag,
+        summary["n"],
+        summary["mean"],
+        summary["std"],
+        summary["min"],
+        summary["max"],
+        out_json,
+    )
     print(
         f"[DONE] {tag}: n={summary['n']} "
         f"score={summary['mean']:.5f} ± {summary['std']:.5f} "

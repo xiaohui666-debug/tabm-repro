@@ -8,6 +8,29 @@ TabM（ICLR 2025）的课程复现工程。目标不是"跑出一个数"，而�
 - 上游代码：https://github.com/yandex-research/tabm @ `b53fd7cf`（Apache-2.0）
 - 运行环境：Windows 11 + CPU-only（Intel Iris Xe，无 CUDA），Python 3.10
 
+## 问题定义、适用场景与主要功能
+
+**问题**：表格数据（tabular data）上的深度学习方法长期弱于梯度提升决策树（GBDT）。
+经典做法是用显式集成（训练 k 个独立模型再平均）追平 GBDT，但代价是 k 倍的参数与训练开销。
+
+**方法**：TabM 提出"隐式集成"——**k 个共享 backbone 的子模型**在同一模型内并行前向，
+每个子模型只多一套轻量 adapter，以接近单模型的参数/时间成本获得接近 k 模型集成的效果。
+
+**适用场景**：特征为数值/类别/二值混合的表格任务（回归与分类），尤其是希望用深度模型、
+但预算不足以训练 k 个独立模型的情况。本仓库以两个经典基准（`california` 回归、`churn` 分类）
+作为最小验证集。
+
+**主要功能**：数据与指标核验（E1）、多族基线对照（MLP / MLP×5 集成 / CatBoost，E2）、
+主方法多种子复现（E3）、k 敏感性 / 效率 / 稳定性 / 次级指标深入分析（E4）。
+
+## 方法概述
+
+数据经预处理（数值 noised QuantileTransformer、类别 ordinal 编码，`.fit()` 只喂训练集）后，
+一个 batch 沿样本维切成 k 份，k 路共享 MLP backbone 并行前向，各子模型在自己那份 batch 上求梯度
+从而产生差异；推理时取 k 路预测的均值（不切分、单次前向）。
+
+![方法流程图](results/figures/fig0_pipeline.png)
+
 ## 五分钟上手
 
 ```bash
@@ -96,7 +119,7 @@ python scripts/e1_data_check.py \
 | `src/tabm_repro/` | 复现胶水代码：配置解析、指标独立实现、实验编排纯函数 |
 | `tests/` | 单元测试（合成数据，CI 依赖，31 个用例） |
 | `configs/` | 各阶段正式实验的完整参数，由 `scripts/export_configs.py` 生成，见 `configs/README.md` |
-| `scripts/` | `fetch_upstream.py` 取上游、`e1_data_check.py` 数据核验、`export_configs.py` 导出配置、`run_eval.py` 批量跑种子、`run_catboost.py` CatBoost 基线、`run_secondary_metrics.py` 次级指标独立复算、`run_tuning.py` 调参缩减验证、`make_ensemble.py` 显式集成、`make_figures.py` 出图 |
+| `scripts/` | `fetch_upstream.py` 取上游、`e1_data_check.py` 数据核验、`export_configs.py` 导出配置、`run_eval.py` 批量跑种子、`run_catboost.py` CatBoost 基线、`run_secondary_metrics.py` 次级指标独立复算、`run_tuning.py` 调参缩减验证、`run_inference_time.py` 推理/端到端计时、`make_ensemble.py` 显式集成、`make_figures.py` 出图 |
 | `requirements.txt` | 依赖锁定快照（65 个包，本机实测导出，torch 为 CPU 版）；默认用 `pip install -e ".[dev/train/baseline]"` 安装，逐包复现时按文件头注释安装 |
 | `data/` | **仅**数据说明与校验信息，不含数据本体 |
 | `results/raw/` | 原始指标表与日志（小文本可入库，checkpoint 与预测不入库） |
@@ -145,6 +168,19 @@ score = −RMSE，故 test RMSE ≈ 0.548。
 - **诚实记录**：与上游的任何偏差（依赖版本、缩放配置、数据集数量）都写入
   [`docs/environment.md`](docs/environment.md) 与 [`docs/differences.md`](docs/differences.md)，
   不静默处理。
+
+## 已知限制
+
+- **范围**：仅复现 2 个数据集（论文 40+），未覆盖论文全部结果；结论在这两个数据集上成立，
+  不构成对论文全貌的复验。
+- **硬件**：全程 CPU（无 CUDA），未复现 GPU 训练；AMP 在 CPU 下被官方逻辑自动关闭，非人为修改。
+- **缩减**：k 消融仅取 k∈{1,8,32}、调参仅做了 `churn` 的 20 trials 缩减验证（`california` 复用官方配置），
+  未做全网格调参。
+- **上游代码依赖**：训练核心逻辑来自上游 `third_party/tabm`（按需拉取、不入库），
+  本仓库 `src/tabm_repro` 是"复现胶水层"（配置解析、指标独立实现、实验编排），并非完整重写训练实现。
+  这与规范默认的纯 `src/` 布局不同，原因是为忠实复现论文核心、避免引入二次实现误差。
+- **推理/端到端耗时**：报告 §5.3.1 已补充推理与端到端计时（`scripts/run_inference_time.py`），
+  与训练耗时（表 9）同条件对照。
 
 ## 引用与许可
 

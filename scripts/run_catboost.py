@@ -26,6 +26,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import json
+import logging
 import shutil
 import tempfile
 import time
@@ -46,6 +47,14 @@ RAW = REPO / "results" / "raw"
 LOG_ROOT = REPO / "build" / "catboost_logs"
 
 PARTS = ("train", "val", "test")
+
+# 规范 §3.6：正式代码用 logging 记录阶段、参数摘要与指标；print 仅用于
+# 面向用户的简短进度提示。
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+)
+logger = logging.getLogger("tabm_repro.run_catboost")
 
 
 def load_arrays(
@@ -191,6 +200,13 @@ def main() -> int:
     data_dir = DATA_ROOT / args.dataset
     info = json.loads((data_dir / "info.json").read_text(encoding="utf-8"))
     task_type = info["task_type"]
+    # 参数摘要：留档本次运行的完整口径（数据集/任务类型/种子范围）。
+    logger.info(
+        "启动 run_catboost：dataset=%s task_type=%s seeds=%s",
+        args.dataset,
+        task_type,
+        args.seeds,
+    )
     x_num, x_cat, y = load_arrays(data_dir)
     frames, cat_features = build_frames(x_num, x_cat)
 
@@ -249,6 +265,15 @@ def main() -> int:
     }
     out_path = Path(args.out) if args.out else RAW / f"catboost__{args.dataset}.json"
     out_path.write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
+    # 指标摘要：以 logging 留档最终统计口径。
+    logger.info(
+        "完成 catboost__%s: n=%d score=%.6f ± %.6f -> %s",
+        args.dataset,
+        out["n"],
+        out["mean"],
+        out["std"],
+        out_path,
+    )
     print(f"[{args.dataset}] mean={out['mean']:.6f} ± {out['std']:.6f} -> {out_path}")
     return 0
 

@@ -1,0 +1,14 @@
+{
+  "dataset": "california",
+  "model": "mlp",
+  "k": null,
+  "seed": 0,
+  "n_test": 4128,
+  "repeats": 7,
+  "cpu_affinity_mask": "0xFFF",
+  "device": "cpu",
+  "inference_seconds": 0.0011,
+  "evaluate_seconds": 0.0019,
+  "end_to_end_seconds": 0.0037,
+  "note": "中位数；checkpoint 复用训练产物，未重新训练；与表 9 同掩码 0xFFF"
+}

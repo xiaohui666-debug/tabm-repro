@@ -1,0 +1,14 @@
+{
+  "dataset": "churn",
+  "model": "tabm",
+  "k": 32,
+  "seed": 0,
+  "n_test": 2000,
+  "repeats": 5,
+  "cpu_affinity_mask": "0xFFF",
+  "device": "cpu",
+  "inference_seconds": 0.0926,
+  "evaluate_seconds": 0.1005,
+  "end_to_end_seconds": 0.1007,
+  "note": "中位数；checkpoint 复用训练产物，未重新训练；与表 9 同掩码 0xFFF"
+}

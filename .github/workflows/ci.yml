@@ -1,7 +1,10 @@
 name: ci
 
 # 工程规范：推送到 main 与提交 PR 时自动执行最小质量门禁。
-# 训练不进 CI（单次需要数据集与分钟级算力），此处只做格式、静态检查与单元测试。
+# 常规训练不进 CI（需要数据集与分钟级算力）；这里做三件事：
+#   1. quality job：格式、静态检查与单元测试（不装 torch，秒级）；
+#   2. smoke job：端到端冒烟测试（装 torch，小模型 1 epoch 合成数据，约 3 秒）。
+# 规范 §6.2 要求"至少一个端到端冒烟测试"，故冒烟单独成 job 纳入门禁。
 on:
   push:
     branches: [main]
@@ -38,3 +41,24 @@ jobs:
 
       - name: 单元测试
         run: pytest
+
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+          cache: pip
+
+      - name: 安装依赖（含 torch）
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev,train]"
+
+      - name: 拉取上游参考实现（自包含 tabm.py）
+        run: python scripts/fetch_upstream.py
+
+      - name: 端到端冒烟测试
+        run: pytest tests/test_smoke.py -v

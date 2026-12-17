@@ -27,10 +27,18 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
 import sys
 from pathlib import Path
 
 from tabm_repro.e1 import read_task_type, run_all
+
+# 规范 §3.6：错误与结论走 logging 留档，print 仅用于面向用户的核验明细。
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+)
+logger = logging.getLogger("tabm_repro.e1_data_check")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -65,11 +73,13 @@ def main(argv: list[str] | None = None) -> int:
         if not (args.run_dir / name).is_file()
     ]
     if missing:
-        print(
-            f"[FAIL] {args.run_dir.as_posix()} 缺少 {', '.join(missing)}；"
-            f"先跑一次评估：python scripts/run_eval.py --dataset {dataset} "
-            f"--model tabm --seeds 0 --tag tabm__{dataset}",
-            file=sys.stderr,
+        logger.error(
+            "%s 缺少 %s；先跑一次评估：python scripts/run_eval.py "
+            "--dataset %s --model tabm --seeds 0 --tag tabm__%s",
+            args.run_dir.as_posix(),
+            ", ".join(missing),
+            dataset,
+            dataset,
         )
         return 2
 
@@ -98,6 +108,16 @@ def main(argv: list[str] | None = None) -> int:
                     f"       test 预测分布 {check['parts']['test']['predicted_counts']}"
                 )
 
+    # 结论留档：核验通过/失败作为结构化日志，便于回溯。
+    if payload["all_passed"]:
+        logger.info(
+            "E1 核验通过：dataset=%s task_type=%s -> %s",
+            dataset,
+            task_type,
+            out_path,
+        )
+    else:
+        logger.warning("E1 核验存在未通过项：dataset=%s -> %s", dataset, out_path)
     print(f"\n结果已写入 {out_path.as_posix()}")
     print("全部通过" if payload["all_passed"] else "存在未通过项，见上方 FAIL")
     return 0 if payload["all_passed"] else 1
