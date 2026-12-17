@@ -57,5 +57,8 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -e ".[dev,train]"
 
+      - name: 拉取上游参考实现（自包含 tabm.py）
+        run: python scripts/fetch_upstream.py
+
       - name: 端到端冒烟测试
         run: pytest tests/test_smoke.py -v

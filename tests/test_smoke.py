@@ -31,8 +31,11 @@ import torch.nn as nn  # noqa: E402
 from tabm_repro.metrics import accuracy, rmse  # noqa: E402
 
 # 上游自包含参考实现，路径相对仓库根。只读、不 import 其训练管线。
+# 上游代码不入库（靠 scripts/fetch_upstream.py 拉取），CI 的 smoke job
+# 会先拉取；若上游缺失（如本地未拉取），则跳过而非报错，保证测试套件稳健。
 _UPSTREAM = Path(__file__).resolve().parents[1] / "third_party" / "tabm"
 sys.path.insert(0, str(_UPSTREAM))
+pytest.importorskip("tabm")
 import tabm  # noqa: E402
 
 
