@@ -117,14 +117,14 @@ python scripts/e1_data_check.py \
 | 路径 | 内容 |
 |---|---|
 | `src/tabm_repro/` | 复现胶水代码：配置解析、指标独立实现、实验编排纯函数 |
-| `tests/` | 单元测试（合成数据，CI 依赖，31 个用例） |
+| `tests/` | 单元测试（合成数据，CI 依赖，51 个测试函数） |
 | `configs/` | 各阶段正式实验的完整参数，由 `scripts/export_configs.py` 生成，见 `configs/README.md` |
-| `scripts/` | `fetch_upstream.py` 取上游、`e1_data_check.py` 数据核验、`export_configs.py` 导出配置、`run_eval.py` 批量跑种子、`run_catboost.py` CatBoost 基线、`run_secondary_metrics.py` 次级指标独立复算、`run_tuning.py` 调参缩减验证、`run_inference_time.py` 推理/端到端计时、`make_ensemble.py` 显式集成、`make_figures.py` 出图 |
+| `scripts/` | `fetch_upstream.py` 取上游、`e1_data_check.py` 数据核验、`export_configs.py` 导出配置、`run_eval.py` 批量跑种子、`run_catboost.py` CatBoost 基线、`run_secondary_metrics.py` 次级指标独立复算、`run_tuning.py` 调参缩减验证、`run_inference_time.py` 推理/端到端计时、`make_ensemble.py` 显式集成、`sample_subsets.py` / `run_data_scale.py` / `analyze_data_scale.py` E5 数据规模、`make_figures.py` 出图 |
 | `requirements.txt` | 依赖锁定快照（65 个包，本机实测导出，torch 为 CPU 版）；默认用 `pip install -e ".[dev/train/baseline]"` 安装，逐包复现时按文件头注释安装 |
 | `data/` | **仅**数据说明与校验信息，不含数据本体 |
 | `results/raw/` | 原始指标表与日志（小文本可入库，checkpoint 与预测不入库） |
 | `results/figures/` | 由 `make_figures.py` 生成，不手改 |
-| `docs/` | `environment.md` 环境清单、`differences.md` 差异表、`paper-card.md` 事实卡、`report.md` 报告工作稿 |
+| `docs/` | `environment.md` 环境清单、`differences.md` 差异表、`paper-card.md` 事实卡、`report.md` 报告工作稿、`experiment-matrix.md` 实验矩阵、`self-check.md` 提交自查表、`e5_data_scale_design.md` E5 设计 |
 | `third_party/` | 上游代码说明（代码本体按需拉取，含 `UPSTREAM.md`） |
 
 ## 文档索引
