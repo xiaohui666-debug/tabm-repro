@@ -149,7 +149,7 @@ python scripts/e1_data_check.py \
 | E2 | 基线（MLP / MLP×5 集成 / CatBoost） | **已完成**：MLP 15 种子；MLP×5 复用预测平均；CatBoost 照搬 `tabular-dl-tabr` 配置 15 种子，逐种子与官方一致（差 ≤2.6e-9） |
 | E3 | 主方法 15 种子 | **已完成**：`california` 0.4414±0.0011、`churn` 0.8613±0.0013，均在论文 1σ 内，与 MLP 配对 15/15 全胜 |
 | E4 | 深入分析（k 的敏感性 / 效率 / 稳定性 / 次级指标） | **已完成**：k∈{1,8,32} 各 15 种子消融与曲线、同掩码成本表、参数效率与标准差分析、R²/MAE/ROC-AUC/F1/混淆矩阵与误差分布；另补 churn 调参缩减验证（20/100 trials） |
-| E5 | 扩展（可选） | 未启动（候选：XGBoost/LightGBM 基线、更多数据集） |
+| E5 | 扩展（数据规模扫描） | **已完成**：churn 上按标签分层抽 25%/50%/75%/100% 四个规模点、各 5 种子，MLP 与 TabM(k=32) 共用同一子集（严格配对、固定超参），结论见报告 §5.8（Δ(0.25)≈2.6×Δ(1.00)，5/5 同号） |
 
 冒烟基线（`california`，1,281 参数，337 epoch）：
 
@@ -198,7 +198,7 @@ score = −RMSE，故 test RMSE ≈ 0.548。
 | 环境贯通与数据核验 | 邓晓慧（AI 助手协助编码，见 [`DECLARATION.md`](DECLARATION.md) §四） | Windows + CPU 依赖适配、冒烟、E1 四项核验 | issue [#6](https://github.com/xiaohui666-debug/tabm-repro/issues/6) / [#7](https://github.com/xiaohui666-debug/tabm-repro/issues/7)，PR [#1](https://github.com/xiaohui666-debug/tabm-repro/pull/1) / [#2](https://github.com/xiaohui666-debug/tabm-repro/pull/2) / [#4](https://github.com/xiaohui666-debug/tabm-repro/pull/4) |
 | 实验编排与执行 | 邓晓慧（同上） | 15 种子主结果、k 消融、MLP / MLP×5 / CatBoost 基线、计时批次 | issue [#8](https://github.com/xiaohui666-debug/tabm-repro/issues/8) / [#10](https://github.com/xiaohui666-debug/tabm-repro/issues/10) / [#11](https://github.com/xiaohui666-debug/tabm-repro/issues/11)，PR [#3](https://github.com/xiaohui666-debug/tabm-repro/pull/3) / [#16](https://github.com/xiaohui666-debug/tabm-repro/pull/16) / [#17](https://github.com/xiaohui666-debug/tabm-repro/pull/17)，[`results/raw/`](results/raw/) |
 | 结果分析与文档 | 邓晓慧（AI 助手起草，作者核对数字后定稿） | 配对检验、差异诊断、报告与 Word 定稿 | issue [#9](https://github.com/xiaohui666-debug/tabm-repro/issues/9) / [#12](https://github.com/xiaohui666-debug/tabm-repro/issues/12) / [#13](https://github.com/xiaohui666-debug/tabm-repro/issues/13)，PR [#5](https://github.com/xiaohui666-debug/tabm-repro/pull/5)，[`docs/report.md`](docs/report.md) |
-| 合并与版本冻结 | 邓晓慧 | 审阅并合并 PR、处理 CI、打标签 | issue [#14](https://github.com/xiaohui666-debug/tabm-repro/issues/14)，标签 `v1.0.0`、`v1.1.0`、`v1.2.0`（最终冻结，见 [`DECLARATION.md`](DECLARATION.md) §七），CI `quality (3.10)` / `quality (3.11)` |
+| 合并与版本冻结 | 邓晓慧 | 审阅并合并 PR、处理 CI、打标签 | issue [#14](https://github.com/xiaohui666-debug/tabm-repro/issues/14)，标签 `v1.0.0`–`v1.4.0`（最终冻结 `v1.4.0`，见 [`DECLARATION.md`](DECLARATION.md) §七），CI `quality (3.10)` / `quality (3.11)` |
 
 协作流程（规范 §12.7.3）：**先建 issue**（目标、验收条件、负责人）→ 从最新 `main` 拉分支 →
 小步提交 → PR 正文关联 issue（`Closes #NN`）→ 合并后打标签冻结交付版本。工作项与证据的对应：
@@ -214,7 +214,9 @@ score = −RMSE，故 test RMSE ≈ 0.548。
 | 报告正文与图表 | #12 | PR #5、#16、#17 |
 | 差异表三条 + README 两节 | #13 | PR #18 |
 | 数据卡补齐（指导书 §4.4 六项） | #13（文档补齐回溯） | PR #20 |
-| 结果入库与版本冻结 | #14 | PR #16、#17、#18；`v1.0.0`、`v1.1.0`、`v1.2.0`（最终冻结） |
+| 结果入库与版本冻结 | #14 | PR #16、#17、#18；`v1.0.0`、`v1.1.0`、`v1.2.0` |
+| E4 深入分析最终版 | —（随 E4 分支合并） | PR #22；`v1.3.0` |
+| E5 数据规模扫描 | E5 issue | E5 PR；`v1.4.0`（最终冻结） |
 
 **所有结果均在本机实际运行产生**（命令与日志见 `results/raw/`、`logs/`），没有引用他人结果
 冒充自测；AI 助手的使用范围已在 [`DECLARATION.md`](DECLARATION.md) §四逐项声明。

@@ -361,11 +361,115 @@ def fig_k_sweep(repro: dict[str, dict[str, Any]]) -> Path | None:
     return out
 
 
+def fig_data_scale(_repro: dict[str, dict[str, Any]] | None = None) -> Path | None:
+    """图 5：数据规模扫描——固定超参、改变 churn train 子集规模时，
+    TabM(k=32) 与 MLP 的准确率及二者之差 Δ(f) 的变化。
+
+    数据直接读 ``results/raw/data_scale__churn.json``（嵌套结构，不经 load_repro）。
+    左图：两条模型曲线（带 5 种子 std 误差棒）；右图：Δ(f)=TabM−MLP 曲线，
+    虚线为全量基线 Δ(1.00)，用于对照「优势是否随样本减少而减弱」。
+    """
+    path = RAW / "data_scale__churn.json"
+    if not path.is_file():
+        print("[skip] fig5：尚无 data_scale__churn.json")
+        return None
+
+    data = json.loads(path.read_text(encoding="utf-8"))
+    fracs = sorted({v["frac"] for v in data.values()})
+    models = ["mlp", "tabm"]
+
+    fig, (ax_l, ax_r) = plt.subplots(
+        1, 2, figsize=(10.0, 4.2), gridspec_kw={"width_ratios": [1.15, 1.0]}
+    )
+
+    # 左图：两模型准确率随规模变化
+    for model in models:
+        xs, ys, errs = [], [], []
+        for f in fracs:
+            key = f"{model}__f{f:.2f}"
+            if key not in data:
+                continue
+            xs.append(f)
+            ys.append(data[key]["mean"])
+            errs.append(
+                statistics.stdev(data[key]["scores"].values())
+                if data[key]["n"] >= 2
+                else 0.0
+            )
+        ax_l.errorbar(
+            xs,
+            ys,
+            yerr=errs,
+            marker="o",
+            markersize=6,
+            capsize=4,
+            linewidth=1.8,
+            color=COLORS[model],
+            label="TabM (k=32)" if model == "tabm" else "MLP",
+        )
+    ax_l.set_xlabel("训练集规模比例（相对全量）")
+    ax_l.set_ylabel("Accuracy")
+    ax_l.set_title("churn：准确率随数据规模（5 种子 mean±std）")
+    ax_l.set_xticks(fracs)
+    ax_l.set_xticklabels([f"{f:.2f}" for f in fracs])
+    ax_l.grid(alpha=0.3)
+    ax_l.legend(fontsize=9, frameon=False)
+
+    # 右图：Δ(f) = TabM − MLP
+    xs, dys, derrs = [], [], []
+    for f in fracs:
+        tm = data.get(f"tabm__f{f:.2f}")
+        mp = data.get(f"mlp__f{f:.2f}")
+        if tm is None or mp is None:
+            continue
+        d_scores = {
+            str(s): tm["scores"].get(str(s), 0.0) - mp["scores"].get(str(s), 0.0)
+            for s in sorted(set(tm["scores"]) & set(mp["scores"]), key=lambda x: int(x))
+        }
+        xs.append(f)
+        dys.append(sum(d_scores.values()) / len(d_scores))
+        derrs.append(statistics.stdev(d_scores.values()) if len(d_scores) >= 2 else 0.0)
+    ax_r.errorbar(
+        xs,
+        dys,
+        yerr=derrs,
+        marker="s",
+        markersize=6,
+        capsize=4,
+        linewidth=1.8,
+        color="#2F6DB3",
+        label="Δ(f)=TabM−MLP（同种子配对）",
+    )
+    if dys:
+        ax_r.axhline(
+            dys[-1],
+            linestyle="--",
+            linewidth=1.2,
+            color="black",
+            label=f"全量基线 Δ(1.00)={dys[-1]:.4f}",
+        )
+    ax_r.axhline(0, color="grey", linewidth=0.8, alpha=0.6)
+    ax_r.set_xlabel("训练集规模比例（相对全量）")
+    ax_r.set_ylabel("Δ Accuracy（TabM − MLP）")
+    ax_r.set_title("优势随数据规模的变化")
+    ax_r.set_xticks(fracs)
+    ax_r.set_xticklabels([f"{f:.2f}" for f in fracs])
+    ax_r.grid(alpha=0.3)
+    ax_r.legend(fontsize=9, frameon=False)
+
+    fig.tight_layout()
+    out = FIG / "fig5_data_scale.png"
+    fig.savefig(out, dpi=300, bbox_inches="tight")
+    plt.close(fig)
+    print(f"[ok  ] {out.relative_to(REPO)}")
+    return out
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--only",
-        choices=["fig1", "fig2", "fig3", "fig4"],
+        choices=["fig1", "fig2", "fig3", "fig4", "fig5"],
         default=None,
         help="只生成指定图",
     )
@@ -378,6 +482,7 @@ def main() -> int:
         "fig2": fig_pairing,
         "fig3": fig_cost,
         "fig4": fig_k_sweep,
+        "fig5": fig_data_scale,
     }
     selected = [args.only] if args.only else list(builders)
     made = [builders[name](repro) for name in selected]
