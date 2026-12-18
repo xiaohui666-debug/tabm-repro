@@ -24,9 +24,13 @@ from pathlib import Path
 
 import numpy as np
 
+from tabm_repro.data_scale import sha256_array, stratified_indices
+
 REPO = Path(__file__).resolve().parents[1]
 PAPER = REPO / "third_party" / "tabm" / "paper"
 DATA_ROOT = PAPER / "data"
+RAW = REPO / "results" / "raw"
+EXPORT_CFG = REPO / "configs" / "e5_data_scale_churn"
 
 # 每个数据集的标签文件名与任务类型（仅支持二分类分层）。
 PARTS = ("train", "val", "test")
@@ -43,26 +47,6 @@ def parse_seeds(raw: str) -> list[int]:
         else:
             seeds.append(int(tok))
     return seeds
-
-
-def _stratified_indices(y: np.ndarray, n: int, rng: np.random.Generator) -> np.ndarray:
-    """按标签分层抽样 n 个索引，保持各类别比例。"""
-    indices: list[int] = []
-    for cls in np.unique(y):
-        cls_idx = np.where(y == cls)[0]
-        k = int(round(len(cls_idx) * n / len(y)))
-        k = max(k, 0)
-        if k > len(cls_idx):
-            k = len(cls_idx)
-        indices.extend(rng.choice(cls_idx, size=k, replace=False).tolist())
-    if len(indices) < n:  # 舍入导致的缺口用随机补齐
-        extra = rng.choice(
-            np.setdiff1d(np.arange(len(y)), indices),
-            size=n - len(indices),
-            replace=False,
-        )
-        indices.extend(extra.tolist())
-    return np.sort(np.array(indices[:n], dtype=np.int64))
 
 
 def _load(path: Path, name: str) -> np.ndarray:
@@ -107,7 +91,7 @@ def main() -> int:
         n_sub = int(round(n_train * frac))
         for seed in seeds:
             rng = np.random.default_rng(seed)
-            idx = _stratified_indices(y_train, n_sub, rng)
+            idx = stratified_indices(y_train, n_sub, rng)
 
             dst = DATA_ROOT / f"{args.dataset}_scale_f{frac:.2f}_s{seed}"
             if not args.dry_run:
@@ -130,7 +114,41 @@ def main() -> int:
                     if not args.dry_run:
                         shutil.copy2(src, _save)
             if not args.dry_run:
-                shutil.copy2(src_dir / "info.json", dst / "info.json")
+                # info.json 的 train_size 必须与子集数组一致；旧版本直接复制，
+                # 会留下 6400 行但只有 1600 行的元数据不一致。
+                info = json.loads((src_dir / "info.json").read_text(encoding="utf-8"))
+                info["train_size"] = int(len(idx))
+                (dst / "info.json").write_text(
+                    json.dumps(info, ensure_ascii=False, indent=4) + "\n",
+                    encoding="utf-8",
+                    newline="\n",
+                )
+
+                counts, count_values = np.unique(y_train[idx], return_counts=True)
+                manifest = {
+                    "dataset": args.dataset,
+                    "fraction": frac,
+                    "subset_seed": seed,
+                    "n_train_source": int(n_train),
+                    "n_train_subset": int(len(idx)),
+                    "class_counts": {
+                        str(int(cls)): int(cnt)
+                        for cls, cnt in zip(counts, count_values, strict=True)
+                    },
+                    "indices_sha256": sha256_array(idx),
+                    "train_labels_sha256": sha256_array(y_train[idx]),
+                    "source": src_dir.relative_to(PAPER).as_posix(),
+                }
+                RAW.mkdir(parents=True, exist_ok=True)
+                manifest_path = (
+                    RAW / f"data_subset__{args.dataset}_f{frac:.2f}_s{seed}.json"
+                )
+                manifest_path.write_text(
+                    json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
+                    encoding="utf-8",
+                    newline="\n",
+                )
+                print(f"      manifest -> {manifest_path.relative_to(REPO)}")
 
             # 生成指向子集目录的 toml（复用官方配置，仅改 data.path）
             rel_data = dst.relative_to(PAPER).as_posix()
@@ -165,13 +183,15 @@ def _gen_configs(
         stripped = line.strip()
         if stripped.startswith("[") and stripped.endswith("]"):
             section = stripped.strip("[]")
-        elif (
-            "=" in stripped
-            and section == "data"
-            and stripped.split("=", 1)[0].strip() == "path"
-        ):
-            line = f'path = "{rel_data}"'
-            path_done = True
+        elif "=" in stripped and section == "data":
+            key = stripped.split("=", 1)[0].strip()
+            if key == "path":
+                line = f'path = "{rel_data}"'
+                path_done = True
+            elif key == "cache":
+                # 派生目录不应复用全量数据的预处理缓存；churn 数据小，
+                # 关缓存不会显著增加耗时，但能避免“看起来在子集上训练”的隐患。
+                line = "cache = false"
         lines.append(line)
 
     if not path_done:
@@ -182,6 +202,13 @@ def _gen_configs(
     if not dry_run:
         out_cfg.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
         print(f"      cfg -> {out_cfg.relative_to(PAPER)}")
+
+        # configs/ 是提交物，runs/ 随 third_party 被 ignore；把同一份配置
+        # 再落一份到 configs/，满足指导书 §9.1「每个正式实验的完整参数」。
+        EXPORT_CFG.mkdir(parents=True, exist_ok=True)
+        export_cfg = EXPORT_CFG / f"{model}__f{frac:.2f}_seed{seed}.toml"
+        export_cfg.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+        print(f"      cfg -> {export_cfg.relative_to(REPO)}")
 
 
 if __name__ == "__main__":

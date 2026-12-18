@@ -1,0 +1,14 @@
+{
+  "dataset": "churn",
+  "fraction": 0.25,
+  "subset_seed": 2,
+  "n_train_source": 6400,
+  "n_train_subset": 1600,
+  "class_counts": {
+    "0": 1274,
+    "1": 326
+  },
+  "indices_sha256": "34c72529a81429f7025ec56a8ddddd33e2d46f498c84bae46e16bd904f11b857",
+  "train_labels_sha256": "1fc483cb3f2dc4cdc38c48da53e450670b604802b7b0b19a826b52da98a5c3f5",
+  "source": "data/churn"
+}
