@@ -58,7 +58,12 @@ PAPER_REF: dict[tuple[str, str], tuple[float, float]] = {
     ("mlp", "churn"): (0.8553, 0.0029),
 }
 
-COLORS = {"tabm": "#2F6DB3", "mlp": "#B3592F", "mlp_ens5": "#5C8A5C"}
+COLORS = {
+    "tabm": "#2F6DB3",
+    "mlp": "#B3592F",
+    "mlp_ens5": "#5C8A5C",
+    "catboost": "#7A4E9E",
+}
 
 
 def to_report_scale(dataset: str, score: float) -> float:
@@ -99,11 +104,15 @@ def load_official(dataset: str, model: str) -> dict[int, float]:
 
 
 def fig_main(repro: dict[str, dict[str, Any]]) -> Path | None:
-    """图 1：主结果——同一数据集上 TabM / MLP / MLP×5 的复现值与论文参照对照。"""
+    """图 1：主结果——同一数据集上 TabM / MLP / MLP×5 / CatBoost 的复现值
+
+    与论文参照对照。
+    """
     rows = [
         ("tabm", "TabM", COLORS["tabm"]),
         ("mlp", "MLP", COLORS["mlp"]),
         ("mlp_ens5", "MLP×5 集成", COLORS["mlp_ens5"]),
+        ("catboost", "CatBoost", COLORS["catboost"]),
     ]
     datasets = [d for d in DATASETS if any(f"{m}__{d}" in repro for m, _, _ in rows)]
     if not datasets:

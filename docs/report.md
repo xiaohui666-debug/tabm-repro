@@ -297,7 +297,7 @@ Table 18 的数值，若自己重调一套配置，比较对象就变了；代�
 偏差 2.6e-9 / 0，见 §4.3 与 §4.5）。更关键的是两个数据集的标准差量级也与论文一致
 （如 california TabM 0.0011 vs 0.0012），说明随机性水平对得上，而不是碰巧凑出一个好均值。
 
-![图 2  三种模型的本复现值与论文参照（虚线为 Table 18）](../results/figures/fig1_main_scores.png)
+![图 2  四种模型的本复现值与论文参照（虚线为 Table 18；CatBoost 为同源配置本地实测，无同协议论文参照）](../results/figures/fig1_main_scores.png)
 
 ### 4.2 逐种子配对
 

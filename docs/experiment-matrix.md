@@ -63,5 +63,5 @@
 ## 五、已知缺口
 
 1. E5 的派生数据目录在 `third_party/.../data/churn_scale_*`（被 ignore），提交包通过 `sample_subsets.py`、`results/raw/data_subset__*.json` 与 `configs/e5_data_scale_churn/` 重建与核验。
-2. 图 1 尚未包含 CatBoost；主张 C 目前以表 6b 呈现。
+2. 图 2（主结果）已含 CatBoost；论文 Table 18 的 GBDT 数值来自其他论文复现，非本仓库同协议结果，因此图中不画 CatBoost 的虚线参照。
 3. 计时批次（`*__timing.json`）的配置由 `run_eval.py` 在 `runs/` 下生成，未单独导出到 `configs/`；它们与主配置只差计时开关，主配置已入库。
