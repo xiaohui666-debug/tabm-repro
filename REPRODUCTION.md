@@ -172,6 +172,27 @@ python scripts/run_secondary_metrics.py --dataset churn        # ROC-AUC/Macro-F
 
 输出 `results/raw/secondary_metrics__<ds>.json`；不改主指标（RMSE / Accuracy）判定。
 
+### 6.4 数据规模扫描（E5，churn，约 50 分钟）
+
+验证固定超参下 TabM 相对 MLP 的优势是否随样本减少而变化。只覆盖 churn、未重调超参，
+故结论不可外推（见报告 §5.8）。三行脚本分别做分层抽样、训练、统计：
+
+```bash
+# 1. 从 churn train（6,400 行）按标签分层抽 25%/50%/75%/100%，各 5 种子，生成子集数据目录与配置
+python scripts/sample_subsets.py --dataset churn --fracs 0.25,0.50,0.75,1.00 --seeds 0-4
+
+# 2. 训练：MLP 与 TabM(k=32) 共用同一子集（严格配对），复用全量调好的超参
+TABM_CPU_AFFINITY_MASK=0xFFF python scripts/run_data_scale.py --fracs 0.25,0.50,0.75,1.00 --seeds 0-4
+
+# 3. 统计：配对差 Δ(f)=TabM−MLP，按事先判据（≥0.5×Δ(1.00) 且 ≥4/5 同号）判定
+python scripts/analyze_data_scale.py
+```
+
+输出：`results/raw/data_scale__churn.json`（4 规模点 × 5 种子 × {MLP, TabM}，含 best_step 与耗时）、
+`results/figures/fig5_data_scale.png`（报告图 6）。设计五要素见 `docs/e5_data_scale_design.md`。
+`--resume` 可跳过已有 `report.json` 的种子。子集只从 train 抽、val/test 不变，标准化器只在子集
+train 上 fit，防泄漏天然正确。
+
 ## 7. 出图
 
 ```bash
@@ -191,6 +212,7 @@ python scripts/make_figures.py            # 数据不足的图会跳过并说明
 | 事实卡 | `docs/paper-card.md` | 主张—证据映射可逐条查 |
 | 原始指标 | `results/raw/*.json` | 含每种子分数、参数量、best_step |
 | 次级指标 | `results/raw/secondary_metrics__*.json` | 由 `predictions.npz` 独立复算的 R²/MAE/ROC-AUC/F1/混淆矩阵/误差分布 |
+| 数据规模扫描 | `results/raw/data_scale__churn.json` | churn 4 规模点 × 5 种子 × {MLP, TabM}，Δ 与同号种子数 |
 | 图表 | `results/figures/*.png` | 由脚本生成，不手改 |
 | 报告 | `docs/report.md` | 数字均可在上述文件查到 |
 

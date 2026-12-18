@@ -131,9 +131,10 @@ TabM 把集成做进了单次前向。
 
 ## 3 复现设计
 
-### 3.1 目标与判定口径（预注册）
+### 3.1 目标与判定口径（跑前确定）
 
-为避免「先看结果再定标准」，判定口径在跑实验前写入 `docs/hypotheses.md`：
+为避免「先看结果再定标准」，判定口径在跑实验前写定（下表；E5 扩展的判据见
+[`docs/e5_data_scale_design.md`](e5_data_scale_design.md)）：
 
 | 主张 | 判定标准（跑前写定） |
 |---|---|
@@ -571,6 +572,47 @@ churn 上补做了一次缩减验证：配置取官方 `exp/tabm/churn/0-tuning.
    配套 15 种子，california 上不可行。因此主表仍只复用官方配置（§3.4），本条只作方法学补强，
    不改动任何主结果数值。
 
+### 5.8 数据规模扫描：固定超参下 TabM 的优势是否随样本减少而减弱
+
+前面的实验都在完整训练集上做。一个自然的问题是：论文的「隐式集成能降低方差」这一机制，在
+**小样本**下是否还成立——样本减少时方差本就更大，集成降方差的作用既可能更明显，也可能被
+「每个子模型分到的有效样本变少、共享 backbone 过拟合风险上升」所抵消。方向需实验判定。
+
+为此在 churn 上做数据规模扫描（E5）。设计要点（完整五要素见
+`docs/e5_data_scale_design.md`）：固定全量调好的超参不变，仅从 train（6,400 行）按标签分层
+抽 25% / 50% / 75% / 100% 四个规模点（`scripts/sample_subsets.py`），各 5 个种子；MLP 与
+TabM(k=32) 共用**同一份子集**（严格配对）；val/test 不变，数值特征的标准化器只在子集 train
+上 fit（防泄漏天然正确）。事先判据：**若 Δ(0.25) ≥ 0.5×Δ(1.00) 且 ≥4/5 种子同号，判定优势
+仍成立**。
+
+表 13  churn 数据规模扫描（5 种子 mean ± std；Δ = TabM − MLP，同种子配对）
+
+| 规模 | TabM(k=32) | MLP | Δ = TabM − MLP | 同号种子 |
+|---|---|---|---|---|
+| 25% | 0.8539 ± 0.0025 | 0.8401 ± 0.0083 | **+0.0138** | 5/5 |
+| 50% | 0.8589 ± 0.0031 | 0.8524 ± 0.0041 | +0.0065 | 5/5 |
+| 75% | 0.8594 ± 0.0012 | 0.8519 ± 0.0011 | +0.0075 | 5/5 |
+| 100% | 0.8609 ± 0.0015 | 0.8555 ± 0.0037 | +0.0054 | 5/5 |
+
+![图 6  数据规模扫描：左为两模型准确率（5 种子 mean±std），右为优势 Δ(f) 随规模变化，虚线为全量基线](../results/figures/fig5_data_scale.png)
+
+三点观察，按证据强度排序：
+
+1. **优势在小样本下非但没有减弱，反而更明显，与「集成降方差」的机制一致**。Δ(0.25) = +0.0138，
+   是全量 Δ(1.00) = +0.0054 的约 2.6 倍，且 5/5 种子同号。按事先判据（≥0.5×Δ(1.00) 且 ≥4/5
+   同号）**优势成立**。方向上，样本越少、单模型方差越大，TabM 的 k 个子模型平均降方差带来的
+   收益越突出，这与论文「隐式集成等价于集成平均」的机制假设相符——但也因此需要警惕：这一放大
+   可能部分来自小样本下 MLP 的方差本就更大（表 13 中 MLP 在 25% 时 std 达 0.0083，是全量的
+   两倍以上），而非 TabM 绝对精度更高。
+2. **Δ 在 50%–100% 之间基本平稳（0.0054–0.0075）**。说明 churn 上样本一旦超过约一半，两模型的
+   相对差距就趋于稳定；25% 才是差距被明显拉大的临界区间。这提示 TabM 的优势在「极低样本」下
+   最有区分度，与「集成在数据稀缺时更有价值」的直觉一致。
+3. **这是严格配对、固定超参的公平对照**。两模型共用同一子集、同一早停 patience、同一批种子，
+   唯一的变量是模型结构（MLP vs TabM k=32），因此 Δ(f) 可直接归因于隐式集成。局限是只覆盖
+   churn 一个数据集、未做回归任务，且未在缩小样本后重调超参（重调会引入「调参预算不一致」的
+   新变量，故有意不做）；因此结论不能外推到多分类、回归或超大规模数据。失败设置按设计预先
+   声明：若个别种子早停异常，不剔除、原样展示（本次 5/5 同号，未触发）。
+
 ## 6 讨论
 
 ### 6.1 偏差从哪里来
@@ -592,6 +634,10 @@ churn 上补做了一次缩减验证：配置取官方 `exp/tabm/churn/0-tuning.
 官方配置不变、种子数 ≥ 5、与 CatBoost 这一 GBDT 实现的对照。对以下情形**没有证据**：多分类与
 ROC-AUC 指标（TabReD 那 8 个数据集）、超大规模数据、XGBoost/LightGBM 等其余 GBDT 实现、GPU 下
 的绝对耗时。
+
+数据规模扫描（§5.8）额外提供了一条**单向、有限**的证据：在 churn 二分类上，TabM 相对 MLP 的
+优势随训练样本减少而**增强**（Δ(0.25)≈2.6×Δ(1.00)）。但这只覆盖 churn 一个数据集、且未重调
+超参，故「小样本优势更强」目前只能作为该数据集上的观察，不能外推到回归、多分类或其他数据域。
 
 ### 6.3 失败经验（对复跑者最有用的部分）
 
@@ -645,9 +691,13 @@ ROC-AUC 指标（TabReD 那 8 个数据集）、超大规模数据、XGBoost/Lig
   造成的训练轨迹差异，表现为早停步数不同，而参数量与结构逐位一致。
 - **主张 C（与 GBDT 的关系）**：成立且有条件。补做 CatBoost 实测后：california 上 TabM 0.4414
   输给 CatBoost 0.4294（0/15 种子胜），churn 上 0.8613 胜 0.8582（14/15），方向与 Table 18 一致。
+- **扩展 E5（数据规模）**：优势随样本减少而增强，但仅限 churn。固定超参下，Δ(0.25)=+0.0138
+  约为 Δ(1.00)=+0.0054 的 2.6 倍，5/5 种子同号，与「隐式集成降方差」的机制一致；因只覆盖
+  churn 二分类、未重调超参，该结论不可外推。
 
 一句话总结：**TabM 用「参数几乎不涨」的代价换来了稳定的集成收益，代价是训练时间随 k 线性上升；
-它优于的是普通 MLP 与「同等规模的独立集成」，而不是单个轻量 MLP 的训练成本。**
+它优于的是普通 MLP 与「同等规模的独立集成」，而不是单个轻量 MLP 的训练成本。此外在 churn 上，
+这一优势在样本减少时反而更明显——集成降方差的价值在数据稀缺时最突出，但此观察尚待更多数据集验证。**
 
 ## 参考文献
 
@@ -711,6 +761,11 @@ python scripts/make_ensemble.py --dataset churn      --ensemble-size 5
 cp configs/e4_churn_tuning_20trials.toml third_party/tabm/paper/runs/churn_tuning20.toml
 TABM_CPU_AFFINITY_MASK=0xFFF python scripts/run_tuning.py runs/churn_tuning20.toml
 
+# 4.6 数据规模扫描（churn；分层抽样 + 训练 + 统计，见 §5.8）
+python scripts/sample_subsets.py --dataset churn --fracs 0.25,0.50,0.75,1.00 --seeds 0-4
+TABM_CPU_AFFINITY_MASK=0xFFF python scripts/run_data_scale.py --fracs 0.25,0.50,0.75,1.00 --seeds 0-4
+python scripts/analyze_data_scale.py
+
 # 5. 出图
 python scripts/make_flowchart.py && python scripts/make_figures.py
 ```
@@ -729,8 +784,11 @@ python scripts/make_flowchart.py && python scripts/make_figures.py
 | `results/raw/*__timing.json` | 同掩码计时批次（含 `cpu_affinity_mask`） |
 | `results/raw/e1_data_check__california.json` / `__churn.json` | E1 四项核验结果（回归复算 RMSE、分类复算 accuracy） |
 | `results/raw/e4_churn_tuning20.json` | churn 调参缩减验证（20 trials 验证分、最优配置与官方 100 trials 对照） |
+| `results/raw/data_scale__churn.json` | churn 数据规模扫描（4 规模点 × 5 种子 × {MLP, TabM}，含 best_step 与耗时） |
+| `results/raw/data_scale__churn.json` 来源子集 | `data/churn_scale_f{frac}_s{seed}/`（分层抽样，20 个，见 `scripts/sample_subsets.py`） |
 | `results/figures/fig0_pipeline.png` | 自绘方法流程图 |
 | `results/figures/fig1_main_scores.png` | 主结果与论文参照 |
 | `results/figures/fig2_seed_pairing.png` | 同种子配对散点 |
 | `results/figures/fig3_cost.png` | 参数—耗时关系（图 5） |
 | `results/figures/fig4_k_sweep.png` | k 消融曲线（图 4；k=1/8/32 各 15 种子） |
+| `results/figures/fig5_data_scale.png` | 数据规模扫描（图 6；churn 4 规模点，左准确率、右 Δ 优势） |

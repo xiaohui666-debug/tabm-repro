@@ -31,6 +31,7 @@ htmlcov/
 .DS_Store
 Thumbs.db
 ~$*
+*.miora
 
 # --- 敏感信息（规范：仓库只提交 .env.example）---
 .env
