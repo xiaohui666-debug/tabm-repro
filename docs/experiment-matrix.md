@@ -36,7 +36,7 @@
 | 编号 | 命令（在仓库根执行） | 产物 |
 |---|---|---|
 | E0 | `python scripts/run_eval.py --dataset california --model tabm --seeds 0 --dry-run` 后按 README 冒烟 | `logs/smoke-2026-12-13.log` |
-| E1 | `python scripts/e1_data_check.py --dataset california`（churn 同） | `results/raw/e1_data_check__*.json` |
+| E1 | `python scripts/e1_data_check.py --data-dir third_party/tabm/paper/data/california --run-dir third_party/tabm/paper/runs/tabm__california/seed0`（churn 同；`--out` 可指定输出路径） | `results/raw/e1_data_check__*.json` |
 | E2-MLP | `python scripts/run_eval.py --dataset <ds> --model mlp --seeds 0-14` | `mlp__<ds>.json` |
 | E2-CatBoost | `python scripts/run_catboost.py --dataset <ds> --seeds 0-14` | `catboost__<ds>.json` |
 | E3 | `python scripts/run_eval.py --dataset <ds> --model tabm --seeds 0-14` | `tabm__<ds>.json` |
@@ -52,13 +52,15 @@
 | 图 1 | TabM 数据流与训练/推理差异 | `scripts/make_flowchart.py` → `results/figures/fig0_pipeline.png` |
 | 图 2 | 主结果 | `scripts/make_figures.py` → `fig1_main_scores.png` |
 | 图 3 | 同种子配对 | `fig2_seed_pairing.png` |
-| 图 4 | 成本 | `fig3_cost.png` |
-| 图 5 | k 敏感性 | `fig4_k_sweep.png` |
+| 图 4 | k 敏感性 | `fig4_k_sweep.png` |
+| 图 5 | 成本 | `fig3_cost.png` |
 | 图 6 | E5 数据规模 | `fig5_data_scale.png` |
-| 表 6/6b | 主结果与 CatBoost 配对 | `results/raw/*.json` |
-| 表 9/9-b | 训练/推理/端到端成本 | `*__timing.json`、`inference_time__*.json` |
-| 表 10/11 | 次级指标与混淆矩阵 | `secondary_metrics__*.json` |
-| 表 13 | E5 数据规模 | `data_scale__churn.json` |
+| 表 6 / 表 8 | 主结果、CatBoost 同种子配对 | `results/raw/*.json` |
+| 表 9 / 表 10 | 补充指标、混淆矩阵 | `secondary_metrics__*.json` |
+| 表 11 / 表 12 | k 消融、显式集成 | `tabm__*__k*.json`、`tabm_ensemble__*.json` |
+| 表 13 / 表 14 | 参数与训练耗时、推理与端到端耗时 | `*__timing.json`、`inference_time__*.json` |
+| 表 15 | 调参缩减验证 | `e4_churn_tuning20.json` |
+| 表 16 | E5 数据规模 | `data_scale__churn.json` |
 
 ## 五、已知缺口
 

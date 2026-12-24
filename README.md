@@ -14,7 +14,7 @@ TabM（ICLR 2025）的课程复现工程。目标不是"跑出一个数"，而�
 经典做法是用显式集成（训练 k 个独立模型再平均）追平 GBDT，但代价是 k 倍的参数与训练开销。
 
 **方法**：TabM 提出"隐式集成"——**k 个共享 backbone 的子模型**在同一模型内并行前向，
-每个子模型只多一套轻量 adapter，以接近单模型的参数/时间成本获得接近 k 模型集成的效果。
+每个子模型只增加轻量 adapter。原论文报告其平均参数量与MLP可比，且远低于k个独立模型；具体到某一官方调优配置，参数量也取决于骨干宽度与深度。训练与推理耗时是否接近单模型则取决于硬件、任务与实现；本项目在CPU上分别实测两个数据集，不能笼统写成"参数和时间都接近单模型"。
 
 **适用场景**：特征为数值/类别/二值混合的表格任务（回归与分类），尤其是希望用深度模型、
 但预算不足以训练 k 个独立模型的情况。本仓库以两个经典基准（`california` 回归、`churn` 分类）
@@ -98,7 +98,7 @@ python scripts/e1_data_check.py \
 - **k 消融**（k=1/8/32 各 15 种子）：`california` → 0.49203 / 0.45784 / 0.44145
   （两段均 15/15 逐种子单调改善）；`churn` → 0.85350 / 0.86020 / 0.86133
   （k=1→8 15/15 改善；k=8→32 均值仅 +0.0011，8/15 改善、4 平、3 降，已饱和）。
-  曲线见 `results/figures/fig4_k_sweep.png`，详表见报告 §5.1 表 7 与图 4。
+  曲线见 `results/figures/fig4_k_sweep.png`，详表见最终 Word 报告 §5.1 表 11 与图 4。
 - **次级指标**（指导书 §5.3，独立复算，见报告 §4.6）：`california` R² MLP 0.8135 / TabM 0.8505 /
   CatBoost 0.8586（TabM≫MLP，CatBoost 最高）；`churn` ROC-AUC MLP 0.8486 / TabM 0.8594 /
   CatBoost 0.8596，Macro-F1 TabM 0.7407 vs MLP 0.7289、CatBoost 0.7284；但三模型正类召回仅
@@ -107,8 +107,8 @@ python scripts/e1_data_check.py \
 - **与 CatBoost 的关系**：`california` TabM 输给 CatBoost（0.4414 vs 0.4294）、`churn` 略胜
   （0.8613 vs 0.8582），方向与论文一致——论文本身并未主张"击败 GBDT"。
 - **调参缩减验证**（`churn`，官方搜索空间 20/100 trials）：最优验证 Accuracy 0.875，与官方
-  100 trials 的 0.874375 持平，但最优配置结构不同（5×160 对 4×192），说明最优不唯一；`california`
-  未重跑调参、主结果仍复用官方配置。详见报告 §5.7 与差异表 D17。
+  100 trials 的 0.874375 接近（仅高 0.000625），但最优配置结构不同（5×160 对 4×192），说明存在多个表现接近的候选配置；`california`
+  未重跑调参、主结果仍复用官方配置。详见最终 Word 报告 §5.6 与差异表 D17。
 - 逐种子数值见 [`results/raw/`](results/raw/)，图表见 [`results/figures/`](results/figures/)，
   完整差异见 [`docs/differences.md`](docs/differences.md)。
 
@@ -148,8 +148,8 @@ python scripts/e1_data_check.py \
 | E1 | 数据与指标核验 | **已完成**：划分/泄漏/预处理/口径四项核验通过 |
 | E2 | 基线（MLP / MLP×5 集成 / CatBoost） | **已完成**：MLP 15 种子；MLP×5 复用预测平均；CatBoost 照搬 `tabular-dl-tabr` 配置 15 种子，逐种子与官方一致（差 ≤2.6e-9） |
 | E3 | 主方法 15 种子 | **已完成**：`california` 0.4414±0.0011、`churn` 0.8613±0.0013，均在论文 1σ 内，与 MLP 配对 15/15 全胜 |
-| E4 | 深入分析（k 的敏感性 / 效率 / 稳定性 / 次级指标） | **已完成**：k∈{1,8,32} 各 15 种子消融与曲线、同掩码成本表、参数效率与标准差分析、R²/MAE/ROC-AUC/F1/混淆矩阵与误差分布；另补 churn 调参缩减验证（20/100 trials） |
-| E5 | 扩展（数据规模扫描） | **已完成**：churn 上按标签分层抽 25%/50%/75%/100% 四个规模点、各 5 种子，MLP 与 TabM(k=32) 共用同一子集（严格配对、固定超参），结论见报告 §5.8（Δ(0.25)≈2.6×Δ(1.00)，5/5 同号） |
+| E4 | 深入分析（k 的敏感性 / 效率 / 稳定性 / 次级指标） | **已完成**：k∈{1,8,32} 各 15 种子消融与曲线、同掩码成本表、参数效率与标准差分析、R²/MAE/ROC-AUC/F1/混淆矩阵与误差分布；另补 churn 调参缩减验证（20/100 trials）。时间发现按受控计时子批与正式运行日志分列，口径见最终 Word 报告 §5.3 |
+| E5 | 扩展（数据规模扫描） | **已完成**：churn 上按标签分层抽 25%/50%/75%/100% 四个规模点、各 5 种子，MLP 与 TabM(k=32) 共用同一子集（严格配对、固定超参），结论见最终 Word 报告 §5.7（Δ(0.25)≈2.6×Δ(1.00)，5/5 同号） |
 
 冒烟基线（`california`，1,281 参数，337 epoch）：
 
@@ -179,8 +179,8 @@ score = −RMSE，故 test RMSE ≈ 0.548。
 - **上游代码依赖**：训练核心逻辑来自上游 `third_party/tabm`（按需拉取、不入库），
   本仓库 `src/tabm_repro` 是"复现胶水层"（配置解析、指标独立实现、实验编排），并非完整重写训练实现。
   这与规范默认的纯 `src/` 布局不同，原因是为忠实复现论文核心、避免引入二次实现误差。
-- **推理/端到端耗时**：报告 §5.3.1 已补充推理与端到端计时（`scripts/run_inference_time.py`），
-  与训练耗时（表 9）同条件对照。
+- **推理/端到端耗时**：最终 Word 报告 §5.4 已补充推理与端到端计时（`scripts/run_inference_time.py`，表 14），
+  与训练耗时（表 13）均在同一 CPU 亲和性掩码下测量；推理为 seed 0 检查点的重复测量中位数，训练耗时受控子批仅含 2 个种子，不能解释为 15 个种子的精确平均。
 
 ## 引用与许可
 
@@ -197,7 +197,7 @@ score = −RMSE，故 test RMSE ≈ 0.548。
 | 选题与合规决策 | 邓晓慧 | 选定 TabM 复现、确定对标口径（Table 18 "Single model" 列）、审批表填写与送签 | issue [#6](https://github.com/xiaohui666-debug/tabm-repro/issues/6)–[#9](https://github.com/xiaohui666-debug/tabm-repro/issues/9)、[`docs/paper-card.md`](docs/paper-card.md) |
 | 环境贯通与数据核验 | 邓晓慧（AI 助手协助编码，见 [`DECLARATION.md`](DECLARATION.md) §四） | Windows + CPU 依赖适配、冒烟、E1 四项核验 | issue [#6](https://github.com/xiaohui666-debug/tabm-repro/issues/6) / [#7](https://github.com/xiaohui666-debug/tabm-repro/issues/7)，PR [#1](https://github.com/xiaohui666-debug/tabm-repro/pull/1) / [#2](https://github.com/xiaohui666-debug/tabm-repro/pull/2) / [#4](https://github.com/xiaohui666-debug/tabm-repro/pull/4) |
 | 实验编排与执行 | 邓晓慧（同上） | 15 种子主结果、k 消融、MLP / MLP×5 / CatBoost 基线、计时批次 | issue [#8](https://github.com/xiaohui666-debug/tabm-repro/issues/8) / [#10](https://github.com/xiaohui666-debug/tabm-repro/issues/10) / [#11](https://github.com/xiaohui666-debug/tabm-repro/issues/11)，PR [#3](https://github.com/xiaohui666-debug/tabm-repro/pull/3) / [#16](https://github.com/xiaohui666-debug/tabm-repro/pull/16) / [#17](https://github.com/xiaohui666-debug/tabm-repro/pull/17)，[`results/raw/`](results/raw/) |
-| 结果分析与文档 | 邓晓慧（AI 助手起草，作者核对数字后定稿） | 配对检验、差异诊断、报告与 Word 定稿 | issue [#9](https://github.com/xiaohui666-debug/tabm-repro/issues/9) / [#12](https://github.com/xiaohui666-debug/tabm-repro/issues/12) / [#13](https://github.com/xiaohui666-debug/tabm-repro/issues/13)，PR [#5](https://github.com/xiaohui666-debug/tabm-repro/pull/5)，[`docs/report.md`](docs/report.md) |
+| 结果分析与文档 | 邓晓慧（WorkBuddy 与 OpenAI Codex 辅助起草、审查和修订；作者负责核对与定稿） | 配对检验、差异诊断、最终 Word 报告与仓库文档 | issue [#9](https://github.com/xiaohui666-debug/tabm-repro/issues/9) / [#12](https://github.com/xiaohui666-debug/tabm-repro/issues/12) / [#13](https://github.com/xiaohui666-debug/tabm-repro/issues/13)，PR [#5](https://github.com/xiaohui666-debug/tabm-repro/pull/5)，[`docs/report.md`](docs/report.md) |
 | 合并与版本冻结 | 邓晓慧 | 审阅并合并 PR、处理 CI、打标签 | issue [#14](https://github.com/xiaohui666-debug/tabm-repro/issues/14)，标签 `v1.0.0`–`v1.4.1`（最终冻结 `v1.4.1`，见 [`DECLARATION.md`](DECLARATION.md) §七），CI `quality (3.10)` / `quality (3.11)` |
 
 协作流程（规范 §12.7.3）：**先建 issue**（目标、验收条件、负责人）→ 从最新 `main` 拉分支 →

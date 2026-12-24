@@ -156,7 +156,7 @@ TABM_CPU_AFFINITY_MASK=0xFFF python scripts/run_tuning.py runs/churn_tuning20.to
 
 **实测耗时（CPU 绑核）**：2 小时 55 分（20 trials；搜索空间抽到的参数量 23,616–4,597,056，
 平均约 8.8 分钟/trial，远超 35 分钟的早期预估）。最优验证分 0.875（官方 100 trials 0.874375），
-最优结构 5×160（官方 4×192）——最优配置不唯一，见报告 §5.7。
+最优结构 5×160（官方 4×192）——最优配置不唯一，见报告 §5.6。
 
 ### 6.3 次级指标复算（R²/MAE、ROC-AUC/Macro-F1/F1、混淆矩阵）
 
@@ -175,7 +175,7 @@ python scripts/run_secondary_metrics.py --dataset churn        # ROC-AUC/Macro-F
 ### 6.4 数据规模扫描（E5，churn，约 50 分钟）
 
 验证固定超参下 TabM 相对 MLP 的优势是否随样本减少而变化。只覆盖 churn、未重调超参，
-故结论不可外推（见报告 §5.8）。三行脚本分别做分层抽样、训练、统计：
+故结论不可外推（见报告 §5.7）。三行脚本分别做分层抽样、训练、统计：
 
 ```bash
 # 1. 从 churn train（6,400 行）按标签分层抽 25%/50%/75%/100%，各 5 种子，生成子集数据目录与配置
