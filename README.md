@@ -27,8 +27,7 @@ TabM（ICLR 2025）的课程复现工程。目标不是"跑出一个数"，而�
 
 数据经预处理（数值 noised QuantileTransformer、类别 ordinal 编码，`.fit()` 只喂训练集）后，
 一个 batch 沿样本维切成 k 份，k 路共享 MLP backbone 并行前向，各子模型在自己那份 batch 上求梯度
-从而产生差异；推理时取 k 路预测的均值（不切分、单次前向）。
-
+从而产生差异；推理时不切分样本，一次批量调用完成 k 路前向（计算量约 k 倍），再取 k 路预测的均值。
 ![方法流程图](results/figures/fig0_pipeline.png)
 
 ## 五分钟上手
@@ -117,13 +116,13 @@ python scripts/e1_data_check.py \
 | 路径 | 内容 |
 |---|---|
 | `src/tabm_repro/` | 复现胶水代码：配置解析、指标独立实现、实验编排纯函数 |
-| `tests/` | 单元测试（合成数据，CI 依赖，51 个测试函数） |
+| `tests/` | 单元测试（合成数据，CI 依赖；51 个测试函数，参数化展开后 `pytest` 收集 53 个用例） |
 | `configs/` | 各阶段正式实验的完整参数，由 `scripts/export_configs.py` 生成，见 `configs/README.md` |
 | `scripts/` | `fetch_upstream.py` 取上游、`e1_data_check.py` 数据核验、`export_configs.py` 导出配置、`run_eval.py` 批量跑种子、`run_catboost.py` CatBoost 基线、`run_secondary_metrics.py` 次级指标独立复算、`run_tuning.py` 调参缩减验证、`run_inference_time.py` 推理/端到端计时、`make_ensemble.py` 显式集成、`sample_subsets.py` / `run_data_scale.py` / `analyze_data_scale.py` E5 数据规模、`make_figures.py` 出图 |
 | `requirements.txt` | 依赖锁定快照（65 个包，本机实测导出，torch 为 CPU 版）；默认用 `pip install -e ".[dev/train/baseline]"` 安装，逐包复现时按文件头注释安装 |
 | `data/` | **仅**数据说明与校验信息，不含数据本体 |
 | `results/raw/` | 原始指标表与日志（小文本可入库，checkpoint 与预测不入库） |
-| `results/figures/` | 由 `make_figures.py` 生成，不手改 |
+| `results/figures/` | 图 2–图 6 由 `make_figures.py` 生成；脚本版方法流程图 `fig0_pipeline.png` 由 `make_flowchart.py` 生成；Word 报告图 1 为作者自绘，源图存为 `fig0_pipeline_handdrawn.png`。均不手改 |
 | `docs/` | `environment.md` 环境清单、`differences.md` 差异表、`paper-card.md` 事实卡、`report.md` 报告工作稿、`experiment-matrix.md` 实验矩阵、`self-check.md` 提交自查表、`e5_data_scale_design.md` E5 设计 |
 | `third_party/` | 上游代码说明（代码本体按需拉取，含 `UPSTREAM.md`） |
 
