@@ -6,6 +6,10 @@
 > **编号说明**：本文件是早期工作稿，章节与表号沿用旧编号（调参 §5.7、E5 §5.8、表 6b、表 9-b）；
 > 提交的 Word 终稿重排为：调参 §5.6、E5 §5.7、表 8（CatBoost 配对）、表 14（推理与端到端）。
 > 引用章节/表号时一律以 Word 终稿为准。
+>
+> **图 1 说明**：Word 终稿的图 1 为作者手绘版，源图 `results/figures/fig0_pipeline_handdrawn.png`；
+> 本文件嵌的图 1 为脚本版 `fig0_pipeline.png`（`scripts/make_flowchart.py` 生成）。两图表达同一流程，
+> 图 2–图 6 在两种稿中均为脚本生成的同一批 PNG。
 
 ## 摘要
 

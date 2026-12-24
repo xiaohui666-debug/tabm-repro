@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tabm-repro"
-version = "1.4.1"
+version = "1.5.0"
 description = "TabM (ICLR 2025) 的课程复现工程：数据核验、基线对照、多种子主实验与差异诊断"
 readme = "README.md"
 requires-python = ">=3.10,<3.13"
@@ -28,6 +28,10 @@ train = [
     "rtdl_num_embeddings==0.0.11",
     "rtdl_revisiting_models==0.0.2",
     "tensorboard>=2.15,<3",
+    # 上游 paper/bin/model.py 直接 import 的依赖；干净环境实测缺这三项会导致冒烟失败
+    "loguru==0.7.2",
+    "tqdm>=4.66,<5",
+    "tomli-w>=1.0,<2",
 ]
 dev = [
     "pytest>=8.0",
