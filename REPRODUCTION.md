@@ -27,7 +27,7 @@ conda activate tabm
 pip install -e ".[dev]"          # 测试与代码质量工具
 pip install -e ".[train]"        # torch 2.5.1+cpu 与上游依赖
 pip install -e ".[baseline]"     # catboost 1.2.10，仅 CatBoost 基线需要
-pip install matplotlib           # 仅生成图表需要
+pip install -e ".[figures]"      # matplotlib，仅生成图表需要
 ```
 
 > 需要**逐包锁定复现**时，改用 `requirements.txt`（本机 2026-12-13 实测导出的
@@ -55,7 +55,7 @@ python scripts/fetch_upstream.py          # 按固定 commit 检出到 third_par
 
 ```bash
 ruff format --check . && ruff check .
-pytest -q                                  # 31 个用例，合成数据，无需真实数据集
+pytest -q                                  # 53 个用例，合成数据，无需真实数据集
 ```
 
 CI（`.github/workflows/ci.yml`）在 push 到 main 与 PR 时跑同一组命令，Python 3.10/3.11 双矩阵。

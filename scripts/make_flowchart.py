@@ -197,7 +197,7 @@ def main() -> None:
         "共享 MLP backbone\n"
         "Linear → N ×（Linear–ReLU–Dropout）→ Linear\n"
         "＋ 每个子模型一套轻量 adapter\n"
-        "backbone 权重共享 · 参数只增 34%",
+        "backbone 权重共享 · california：k=1→32 参数 +34.2%",
         "core",
         fs=8.9,
         linespacing=1.58,

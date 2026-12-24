@@ -55,6 +55,14 @@ python bin/model.py exp/debug/0.toml --force
 第 5 步成功后，`exp/debug/0/` 下会出现 `DONE`、`summary.json`、`report.json`
 与 TensorBoard 记录——这是"环境贯通"的完成标志。
 
+需要重新生成图表时，再安装绘图依赖：`pip install -e ".[figures]"`。
+
+`results/raw/` 中的汇总 JSON 可直接审计和重绘主图，但仓库不提交各次运行的
+`predictions.npz`。从干净克隆复算 MAE、R²、AUC、F1、混淆矩阵等次级指标前，须先完成
+对应主实验、k 消融与 CatBoost 重跑以生成预测文件，或取得与 `results/raw/` 来源一致的
+归档预测。没有预测文件时，`run_secondary_metrics.py` 不能直接复跑；其提交结果仍可依据
+`secondary_metrics__*.json` 审查。
+
 ## E1：数据与指标核验
 
 ```bash
@@ -119,7 +127,7 @@ python scripts/e1_data_check.py \
 | `tests/` | 单元测试（合成数据，CI 依赖；51 个测试函数，参数化展开后 `pytest` 收集 53 个用例） |
 | `configs/` | 各阶段正式实验的完整参数，由 `scripts/export_configs.py` 生成，见 `configs/README.md` |
 | `scripts/` | `fetch_upstream.py` 取上游、`e1_data_check.py` 数据核验、`export_configs.py` 导出配置、`run_eval.py` 批量跑种子、`run_catboost.py` CatBoost 基线、`run_secondary_metrics.py` 次级指标独立复算、`run_tuning.py` 调参缩减验证、`run_inference_time.py` 推理/端到端计时、`make_ensemble.py` 显式集成、`sample_subsets.py` / `run_data_scale.py` / `analyze_data_scale.py` E5 数据规模、`make_figures.py` 出图 |
-| `requirements.txt` | 依赖锁定快照（65 个包，本机实测导出，torch 为 CPU 版）；默认用 `pip install -e ".[dev/train/baseline]"` 安装，逐包复现时按文件头注释安装 |
+| `requirements.txt` | 依赖锁定快照（65 个包，本机实测导出，torch 为 CPU 版）；默认用 `pip install -e ".[dev,train,baseline,figures]"` 安装，逐包复现时按文件头注释安装 |
 | `data/` | **仅**数据说明与校验信息，不含数据本体 |
 | `results/raw/` | 原始指标表与日志（小文本可入库，checkpoint 与预测不入库）；文件含义与已作废记录见 `results/raw/README.md` |
 | `results/figures/` | 图 2–图 6 由 `make_figures.py` 生成；脚本版方法流程图 `fig0_pipeline.png` 由 `make_flowchart.py` 生成；Word 报告图 1 为作者自绘，源图存为 `fig0_pipeline_handdrawn.png`。均不手改 |
@@ -197,7 +205,7 @@ score = −RMSE，故 test RMSE ≈ 0.548。
 | 环境贯通与数据核验 | 邓晓慧（AI 助手协助编码，见 [`DECLARATION.md`](DECLARATION.md) §四） | Windows + CPU 依赖适配、冒烟、E1 四项核验 | issue [#6](https://github.com/xiaohui666-debug/tabm-repro/issues/6) / [#7](https://github.com/xiaohui666-debug/tabm-repro/issues/7)，PR [#1](https://github.com/xiaohui666-debug/tabm-repro/pull/1) / [#2](https://github.com/xiaohui666-debug/tabm-repro/pull/2) / [#4](https://github.com/xiaohui666-debug/tabm-repro/pull/4) |
 | 实验编排与执行 | 邓晓慧（同上） | 15 种子主结果、k 消融、MLP / MLP×5 / CatBoost 基线、计时批次 | issue [#8](https://github.com/xiaohui666-debug/tabm-repro/issues/8) / [#10](https://github.com/xiaohui666-debug/tabm-repro/issues/10) / [#11](https://github.com/xiaohui666-debug/tabm-repro/issues/11)，PR [#3](https://github.com/xiaohui666-debug/tabm-repro/pull/3) / [#16](https://github.com/xiaohui666-debug/tabm-repro/pull/16) / [#17](https://github.com/xiaohui666-debug/tabm-repro/pull/17)，[`results/raw/`](results/raw/) |
 | 结果分析与文档 | 邓晓慧（WorkBuddy 与 OpenAI Codex 辅助起草、审查和修订；作者负责核对与定稿） | 配对检验、差异诊断、最终 Word 报告与仓库文档 | issue [#9](https://github.com/xiaohui666-debug/tabm-repro/issues/9) / [#12](https://github.com/xiaohui666-debug/tabm-repro/issues/12) / [#13](https://github.com/xiaohui666-debug/tabm-repro/issues/13)，PR [#5](https://github.com/xiaohui666-debug/tabm-repro/pull/5)，[`docs/report.md`](docs/report.md) |
-| 合并与版本冻结 | 邓晓慧 | 审阅并合并 PR、处理 CI、打标签 | issue [#14](https://github.com/xiaohui666-debug/tabm-repro/issues/14)，标签 `v1.0.0`–`v1.4.1`（最终冻结 `v1.4.1`，见 [`DECLARATION.md`](DECLARATION.md) §七），CI `quality (3.10)` / `quality (3.11)` |
+| 合并与版本冻结 | 邓晓慧 | 审阅并合并 PR、处理 CI、打标签 | issue [#14](https://github.com/xiaohui666-debug/tabm-repro/issues/14)，标签 `v1.0.0`–`v1.5.1`（实验结果冻结于 `v1.4.1`，最终交付文档与图件为 `v1.5.1`，见 [`DECLARATION.md`](DECLARATION.md) §七），CI `quality (3.10)` / `quality (3.11)` |
 
 协作流程（规范 §12.7.3）：**先建 issue**（目标、验收条件、负责人）→ 从最新 `main` 拉分支 →
 小步提交 → PR 正文关联 issue（`Closes #NN`）→ 合并后打标签冻结交付版本。工作项与证据的对应：
@@ -215,7 +223,7 @@ score = −RMSE，故 test RMSE ≈ 0.548。
 | 数据卡补齐（指导书 §4.4 六项） | #13（文档补齐回溯） | PR #20 |
 | 结果入库与版本冻结 | #14 | PR #16、#17、#18；`v1.0.0`、`v1.1.0`、`v1.2.0` |
 | E4 深入分析最终版 | —（随 E4 分支合并） | PR #22；`v1.3.0` |
-| E5 数据规模扫描 | #25 | PR #26；`v1.4.1`（最终冻结） |
+| E5 数据规模扫描 | #25 | PR #26；`v1.4.1`（实验结果冻结），随后由 `v1.5.0` 完成交付文档与图件收尾，`v1.5.1` 收紧主张口径并同步图表与注记 |
 
 **所有结果均在本机实际运行产生**（命令与日志见 `results/raw/`、`logs/`），没有引用他人结果
 冒充自测；AI 助手的使用范围已在 [`DECLARATION.md`](DECLARATION.md) §四逐项声明。

@@ -14,14 +14,14 @@
 | 第 6 次 | 多种子汇总、与原文对照、排查第一轮差异 | 邓晓慧 | 15 种子主结果（`results/raw/tabm__*.json`、`mlp__*.json`）、`docs/differences.md`（D1–D22） | **已完成** |
 | 第 7 次 | 消融、参数与时间效率、错误分析 | 邓晓慧 | `tabm__*__k1.json`、`__k8.json`、`secondary_metrics__*.json`、`inference_time__*.json`、`fig3_cost.png`、`fig4_k_sweep.png` | **已完成**（G3 通过） |
 | 第 8 次 | 统计汇总与可视化、逐项诊断、形成结论边界；可选扩展 | 邓晓慧 | `fig1_main_scores.png`、`fig2_seed_pairing.png`、`fig5_data_scale.png`、`e4_churn_tuning20.json`、`data_scale__churn.json`、报告 §6–7 | **已完成** |
-| 第 9 次 | 报告初稿、README 与复跑手册、交叉检查 | 邓晓慧 | 报告目录下 `课程报告_终稿.docx`、`README.md`、`REPRODUCTION.md`、`docs/self-check.md`、`docs/appendix-e-experiment-log.md` | **已完成**；**遗留**：干净环境复跑、参考文献逐条核对 |
-| 第 10 次 | 成果演示、随机提问与现场复跑抽查、归档 | 邓晓慧 | 报告目录下 `答辩PPT.pptx` 与同名 PDF、`docs/appendix-c-claims-evidence.md`、`docs/appendix-h-task-board.md` | **进行中**：材料齐全；待办为教师签字、干净环境复跑、答辩演练 |
+| 第 9 次 | 报告初稿、README 与复跑手册、交叉检查 | 邓晓慧 | 报告目录下课程报告（按课程命名规范，含学号的文件名不写入仓库）、`README.md`、`REPRODUCTION.md`、`docs/self-check.md`、`docs/appendix-e-experiment-log.md` | **已完成**：报告、README 与复跑手册已收口；干净环境复跑见 `docs/clean-env-check.md`，参考文献核对见 `docs/references-check.md` |
+| 第 10 次 | 成果演示、随机提问与现场复跑抽查、归档 | 邓晓慧 | 报告目录下答辩 PPT 与其同名 PDF（文件名含学号，不写入仓库）、`docs/appendix-c-claims-evidence.md`、`docs/appendix-h-task-board.md`、`docs/qa.md` | **待复核**：交付材料与答辩提纲已完成；唯一外部待办为 G1 教师签字 |
 
 ## 阻塞与遗留事项
 
 | 事项 | 状态 | 说明与下一步 |
 |---|---|---|
-| G1 教师签字 | 待复核 | 审批表内容已对齐，需任课教师签"教师意见"栏 |
-| 干净环境复跑（附录 F 第 11 项） | 未开始 | 新建环境 → `pytest` → 冒烟 → 单种子，记录命令与输出并回填 README |
-| 参考文献逐条核对（附录 F 第 13 项） | 未开始 | 核对 DOI/页码与正文引用一一对应 |
-| 答辩演练（附录 F 第 16 项） | 进行中 | 按主张映射表（附录 C）与差异表 D1–D22 准备 5 分钟讲解与随机提问 |
+| G1 教师签字 | 待复核 | 审批表内容已按最终方案修订，需任课教师签"教师意见"栏 |
+| 干净环境复跑（附录 F 第 11 项） | 已完成 | `docs/clean-env-check.md`：干净 conda 环境安装后 `pytest` 53 passed，上游冒烟退出码 0，test score −0.5483698 |
+| 参考文献逐条核对（附录 F 第 13 项） | 已完成 | `docs/references-check.md`：正文引用 1–14 全覆盖，逐条核对作者、题名、会议/卷页与链接 |
+| 答辩演练（附录 F 第 16 项） | 已完成 | `docs/qa.md` 已整理 5 分钟讲稿锚点与常见问答；答辩时以最终 Word 报告口径为准 |

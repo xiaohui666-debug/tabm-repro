@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tabm-repro"
-version = "1.5.0"
+version = "1.5.1"
 description = "TabM (ICLR 2025) 的课程复现工程：数据核验、基线对照、多种子主实验与差异诊断"
 readme = "README.md"
 requires-python = ">=3.10,<3.13"
@@ -41,6 +41,9 @@ dev = [
 # 本机装 1.2.10，逐种子与官方结果最大偏差 2.6e-9（见差异表 D16）
 baseline = [
     "catboost==1.2.10",
+]
+figures = [
+    "matplotlib>=3.7,<4",
 ]
 
 [tool.setuptools.packages.find]

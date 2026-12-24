@@ -10,8 +10,8 @@
   "inference_seconds": 0.0146,
   "evaluate_seconds": 0.0215,
   "end_to_end_seconds": 0.0228,
-  "note": "中位数；checkpoint 复用训练产物，未重新训练；与表 9 同掩码 0xFFF",
+  "note": "中位数；checkpoint 复用训练产物，未重新训练；与报告表 14 同掩码 0xFFF",
   "status": "deprecated",
   "superseded_by": "results/raw/inference_time__tabm__churn_k8.json",
-  "deprecation_note": "早期计时记录，k 口径与报告表 14 所用批次不一致，勿引用；报告与 README 一律采用 superseded_by 指向的带 _k 后缀文件。note 中的“表 9”为旧表号，终稿对应表 14。"
+  "deprecation_note": "早期计时记录，k 口径与报告表 14 所用批次不一致，勿引用；报告与 README 一律采用 superseded_by 指向的带 _k 后缀文件。"
 }

@@ -14,7 +14,7 @@
 | 6 | 至少一项消融、参数、效率、鲁棒性或失败分析已经完成 | ✅ | k∈{1,8,32} 消融、参数/训练/推理成本、稳定性、次级指标与混淆矩阵、E5 数据规模 |
 | 7 | 如完成扩展实验，已说明事先假设、控制变量和负结果 | ✅ | `docs/e5_data_scale_design.md` 五要素齐全；报告 §5.7；D22 |
 | 8 | 原文设置与本项目设置的全部重要差异已经列出 | ⚠️ | `docs/differences.md` D1–D22；E5 已补 D22；仍建议核对 D1–D22 的数值与最新报告一致 |
-| 9 | 每张图表有编号、标题、单位，并在正文中得到解释 | ✅ | 图 1–6、表 1–16 均有编号与正文引用；图 1 为作者自绘（源图 `results/figures/fig0_pipeline_handdrawn.png`），图 2–图 6 由 `scripts/make_figures.py` 生成、与 `results/figures/` 中 PNG 哈希一致；图 2（主结果）已含 TabM / MLP / MLP×5 / CatBoost，图注说明 CatBoost 无同协议 Table 18 参照 |
+| 9 | 每张图表有编号、标题、单位，并在正文中得到解释 | ✅ | 正文图 1–6、表 1–16 及附录表 A1 均有编号与正文引用；图 1 为作者自绘（源图 `results/figures/fig0_pipeline_handdrawn.png`），图 2–图 6 由 `scripts/make_figures.py` 生成、与 `results/figures/` 中 PNG 哈希一致；图 2 已含四种模型，图注明确单模型与 MLP×5 的统计单位，以及参照虚线仅标记 TabM、MLP |
 | 10 | README 含环境、数据、运行命令、耗时和预期输出 | ✅ | `README.md` 环境/数据/命令/耗时/输出；`REPRODUCTION.md` 复现卡 |
 | 11 | 在新目录或新环境中测试过一条关键复跑命令 | ✅ | 见 `docs/clean-env-check.md`：2026-12-24 新建 conda 环境 `tabm-clean`（Python 3.10.22）→ `pip install -e ".[dev,train]"` → `pytest` 53 passed → 上游冒烟 `bin/model.py exp/debug/0.toml --force` 退出码 0、test score −0.5483698（与 README 的 −0.5484 一致） |
 | 12 | 外部代码、数据、图片、文字和生成式 AI 均已披露 | ✅ | `DECLARATION.md` 与报告“AI 声明”；上游未入库、按 commit 拉取 |

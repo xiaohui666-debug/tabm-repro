@@ -124,7 +124,7 @@ python bin/model.py exp/debug/0.toml --force
 | `california` TabM k=8 | ≈110k | 52 | 0.07 s | 约 15 分钟 |
 | `california` TabM k=32（官方配置） | 438,688 | 52 | 0.25–0.39 s | 约 58–85 分钟 |
 | `churn` TabM k=32 | 194,112 | 40 | 0.32 s | 约 172 秒 |
-| `california` MLP（k=1） | ≈135k | 52 | ≈0.01 s | 约 1 分钟 |
+| `california` 官方普通 MLP（单独调优配置） | 45,553 | 52 | ≈0.01 s | 约 1 分钟 |
 
 依据：`california` 官方配置 best_step 中位 12,896（≈248 epoch），按 0.27 s/步 折合
 约 58 分钟；E3 队列实测 0.385 s/步（与 pytest 争核时），故给出 58–85 分钟区间。
