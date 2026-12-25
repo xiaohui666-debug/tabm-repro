@@ -46,11 +46,12 @@ logger = logging.getLogger("tabm_repro.run_inference_time")
 
 
 def _prepare_imports() -> None:
-    """把上游 paper/ 加入 sys.path，并复用 run_eval 的绑核函数。"""
+    """把上游 ``paper/`` 加入 sys.path，供后续 ``import lib``。
+
+    仅用于导入未安装、也未随仓库分发的上游包；``run_eval`` 与本脚本同目录，
+    Python 启动脚本时已自动把 ``scripts/`` 放入 sys.path，无需手工插入。
+    """
     sys.path.insert(0, str(PAPER))
-    sys.path.insert(0, str(REPO / "scripts"))
-    # 复用 run_eval.apply_cpu_affinity 与 parse_seeds，避免重复实现。
-    from run_eval import apply_cpu_affinity  # noqa: F401
 
 
 def _timeit(fn, repeats: int = 5) -> float:

@@ -103,7 +103,7 @@ MLP 极快（california 0.13 秒/轮），预估 1 小时内完成。注意：Ta
 ```markdown
 ## 背景
 
-`docs/report.md` 目前仅 1,138 字、1 张图。指导书要求正文 6000–9000 字、6 张必备表，并至少包含一张架构图或方法流程图。
+`docs/archive/report_v1.4.1_work_draft.md` 对应早期报告工作稿，当时仅 1,138 字、1 张图。指导书要求正文 6000–9000 字、6 张必备表，并至少包含一张架构图或方法流程图。
 
 ## 目标
 
@@ -376,7 +376,7 @@ PR #3 `feat(e2e3): 多种子评估批量脚本与 churn 单种子验证`
 
 ## 完成情况
 
-- 新增 `REPRODUCTION.md`、`DECLARATION.md`、`docs/differences.md`、`docs/paper-card.md`、`docs/report.md`（工作稿）
+- 新增 `REPRODUCTION.md`、`DECLARATION.md`、`docs/differences.md`、`docs/paper-card.md` 及报告工作稿（现归档于 `docs/archive/report_v1.4.1_work_draft.md`）
 - 数据划分尺寸由估计值 16,512 修正为实测 13,209 / 3,303 / 4,128
 - 修复文档中的死链
 

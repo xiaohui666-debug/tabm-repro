@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import argparse
 from pathlib import Path
 
 import matplotlib
@@ -146,7 +147,18 @@ def _check_text_inside(
             )
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(
+        description=(
+            "生成方法流程图 fig0_pipeline.png / .pdf（数据流为示意，不含实验数值）"
+        ),
+    )
+    parser.add_argument(
+        "--out-dir",
+        default=None,
+        help="输出目录（默认仓库 results/figures；相对路径按当前目录解析）",
+    )
+    args = parser.parse_args(argv)
     _apply_style()
     fig, ax = plt.subplots(figsize=(5.2, 6.05))
     ax.set_xlim(0, 10)
@@ -269,7 +281,11 @@ def main() -> None:
     fig.tight_layout(pad=0.3)
     _check_text_inside(fig, boxes)
 
-    out_dir = Path(__file__).resolve().parents[1] / "results" / "figures"
+    out_dir = (
+        Path(args.out_dir)
+        if args.out_dir
+        else Path(__file__).resolve().parents[1] / "results" / "figures"
+    )
     out_dir.mkdir(parents=True, exist_ok=True)
     png = out_dir / "fig0_pipeline.png"
     pdf = out_dir / "fig0_pipeline.pdf"

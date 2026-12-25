@@ -21,6 +21,32 @@
 
 ## 1. 建环境
 
+两条路线用途不同：
+
+| 路线 | 用途 | 依赖口径 |
+|---|---|---|
+| A. `requirements.txt` 冻结环境 | **精确复现正式实验与报告表2** | 65 个包逐项锁定，NumPy 1.26.3、pandas 2.1.1、scikit-learn 1.3.1 |
+| B. `pyproject.toml` 可编辑安装 | 快速开发、53 项测试、冒烟与重绘 | 按声明范围解析，可能得到较新的兼容版本 |
+
+### 1.1 精确复现：正式实验冻结环境
+
+```bash
+conda create -y -n tabm python=3.10 pip
+conda activate tabm
+# 先装 CPU 版 torch，再按 2026-12-13 的正式实验快照逐包安装
+pip install torch==2.5.1 --index-url https://download.pytorch.org/whl/cpu
+pip install -r requirements.txt
+
+# 仅当需要重跑 CatBoost 基线、生成图表时再补装对应可选依赖
+pip install catboost==1.2.10
+pip install -e ".[figures]"
+```
+
+该路线对应 `docs/environment.md` 与报告表2。`pyproject.toml` 的版本范围已允许锁定文件中的
+NumPy 1.26.3 及其他正式依赖，两者不再互相排斥。
+
+### 1.2 快速安装：开发、测试与冒烟
+
 ```bash
 conda create -y -n tabm python=3.10 pip
 conda activate tabm
@@ -30,10 +56,9 @@ pip install -e ".[baseline]"     # catboost 1.2.10，仅 CatBoost 基线需要
 pip install -e ".[figures]"      # matplotlib，仅生成图表需要
 ```
 
-> 需要**逐包锁定复现**时，改用 `requirements.txt`（本机 2026-12-13 实测导出的
-> 65 个包完整快照，torch 为 CPU 版，含安装说明）：先
-> `pip install torch==2.5.1 --index-url https://download.pytorch.org/whl/cpu`，
-> 再 `pip install -r requirements.txt`。CatBoost 为独立基线环境，见文件末尾注释。
+该路线已在隔离的新环境验证通过53项测试与冒烟，当时解析到 NumPy 1.26.4、pandas 2.3.3、
+scikit-learn 1.7.2（见 `docs/clean-env-check.md`）。它用于确认代码与流程可运行，没有用于重训
+全部正式种子，因此不替代路线A的冻结环境。
 
 **为什么不用官方 `paper/environment.yaml`**：该文件是 Linux + CUDA 11.8 的完整 conda
 导出（含 `cuda-*`、`ld_impl_linux-64`、`pytorch-cuda`），Windows 无法创建。
@@ -214,7 +239,7 @@ python scripts/make_figures.py            # 数据不足的图会跳过并说明
 | 次级指标 | `results/raw/secondary_metrics__*.json` | 由 `predictions.npz` 独立复算的 R²/MAE/ROC-AUC/F1/混淆矩阵/误差分布 |
 | 数据规模扫描 | `results/raw/data_scale__churn.json` | churn 4 规模点 × 5 种子 × {MLP, TabM}，Δ 与同号种子数 |
 | 图表 | `results/figures/*.png` | 由脚本生成，不手改 |
-| 报告 | `docs/report.md` | 数字均可在上述文件查到 |
+| 报告 | 根目录单独提交的最终 Word（不入 Git）；历史工作稿归档于 `docs/archive/report_v1.4.1_work_draft.md`（非终稿） | 正式数字以最终 Word 与 `results/raw/` 为准 |
 
 ## 9. 常见问题
 

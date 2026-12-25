@@ -1,4 +1,8 @@
-# 《TabM: Advancing Tabular Deep Learning with Parameter-Efficient Ensembling》复现报告
+# 历史归档：v1.4.1 报告工作稿（非最终提交版）
+
+> **归档文件**：本文件仅保留项目迭代过程，不是提交给教师的课程报告终稿。
+> 正式报告为课程要求命名、在根目录单独提交的最终 Word 报告（文件名与个人信息不写入仓库）；若本归档中的表号、图注、
+> 数字舍入或表述与终稿不一致，一律以最终 Word 报告和 `results/raw/` 为准。
 
 > 工作稿。全文数字均可在 `results/raw/`、`docs/environment.md`、`docs/differences.md` 中查到；
 > 图由 `scripts/make_figures.py` 与 `scripts/make_flowchart.py` 生成，不手改。
@@ -100,7 +104,7 @@ k 路并行的随机训练。
 
 方法流程图见图 1。
 
-![图 1  TabM 的数据流与训练/推理差异（自绘）](../results/figures/fig0_pipeline.png)
+![图 1  TabM 的数据流与训练/推理差异（自绘）](../../results/figures/fig0_pipeline.png)
 
 ### 2.2 论文的主要主张
 
@@ -150,7 +154,7 @@ TabM 把集成做进了单次前向。
 ### 3.1 目标与判定口径（设计时确定）
 
 为避免「先看结果再定标准」，判定口径见下表；E5 扩展的判据见
-[`docs/e5_data_scale_design.md`](e5_data_scale_design.md)（该文件与 E5 结果同批提交，
+[`docs/e5_data_scale_design.md`](../e5_data_scale_design.md)（该文件与 E5 结果同批提交，
 报告不声称可验证的预注册）：
 
 | 主张 | 判定标准（设计时确定） |
@@ -274,7 +278,7 @@ Table 18 的数值，若自己重调一套配置，比较对象就变了；代�
 
 ### 3.6 与原文的差异
 
-完整差异表见 `docs/differences.md`（21 条，按"方法 / 实现细节 / 实验设置"三栏归类），要点如下。
+完整差异表见 `docs/differences.md`（22 条，按"方法 / 实现细节 / 实验设置"三栏归类），要点如下。
 
 表 4  主要差异（摘录）
 
@@ -313,7 +317,7 @@ Table 18 的数值，若自己重调一套配置，比较对象就变了；代�
 偏差 2.6e-9 / 0，见 §4.3 与 §4.5）。更关键的是两个数据集的标准差量级也与论文一致
 （如 california TabM 0.0011 vs 0.0012），说明随机性水平对得上，而不是碰巧凑出一个好均值。
 
-![图 2  四种模型的本复现值与论文参照（虚线为 Table 18；CatBoost 为同源配置本地实测，无同协议论文参照）](../results/figures/fig1_main_scores.png)
+![图 2  四种模型的本复现值与论文参照（虚线为 Table 18；CatBoost 为同源配置本地实测，无同协议论文参照）](../../results/figures/fig1_main_scores.png)
 
 ### 4.2 逐种子配对
 
@@ -326,7 +330,7 @@ Table 18 的数值，若自己重调一套配置，比较对象就变了；代�
 | california | +0.0517（MLP − TabM，RMSE） | TabM 更好 | **15 / 15** | 45.90 | 10.48% | MLP 是 TabM 的 4.5 倍 |
 | churn | +0.0061（TabM − MLP，Accuracy） | TabM 更好 | **15 / 15** | 8.00 | +0.61 个百分点 | MLP 是 TabM 的 2.0 倍 |
 
-![图 3  同种子配对散点（点越贴近虚线，复现越接近作者结果）](../results/figures/fig2_seed_pairing.png)
+![图 3  同种子配对散点（点越贴近虚线，复现越接近作者结果）](../../results/figures/fig2_seed_pairing.png)
 
 两个信息值得单独指出。第一，**30 个配对里没有一例反转**，这不是均值碰巧领先，而是逐样本稳定
 领先。第二，**TabM 的种子间波动显著更小**：california 上 MLP 的标准差是 TabM 的 4.5 倍，churn
@@ -435,7 +439,7 @@ LightGBM（0.4352）本项目均未复现，主张 C 只覆盖 CatBoost 一个 G
 | 参数量（california） | 326,809 | 352,072 | 438,688 | 随 k 缓慢增长 |
 | 参数量（churn） | 116,178 | 133,776 | 194,112 | 同上 |
 
-![图 4  k 消融曲线（15 种子 mean±std；虚线为论文 Table 18 TabM k=32 参照）](../results/figures/fig4_k_sweep.png)
+![图 4  k 消融曲线（15 种子 mean±std；虚线为论文 Table 18 TabM k=32 参照）](../../results/figures/fig4_k_sweep.png)
 
 三个可以直接引用的结论：
 
@@ -480,7 +484,7 @@ LightGBM（0.4352）本项目均未复现，主张 C 只覆盖 CatBoost 一个 G
 | TabM k=8 | 352,072 / 133,776 | 8.92 分钟 | 0.41 分钟 |
 | TabM k=32 | 438,688 / 194,112 | **59.60 分钟** | **1.85 分钟** |
 
-![图 5  参数效率：参数量与单次训练耗时（双对数）](../results/figures/fig3_cost.png)
+![图 5  参数效率：参数量与单次训练耗时（双对数）](../../results/figures/fig3_cost.png)
 
 结论必须分两个方向说：
 
@@ -611,7 +615,7 @@ TabM(k=32) 共用**同一份子集**（严格配对）；val/test 不变，数�
 | 75% | 0.8594 ± 0.0012 | 0.8519 ± 0.0011 | +0.0075 | 5/5 |
 | 100% | 0.8609 ± 0.0015 | 0.8555 ± 0.0037 | +0.0054 | 5/5 |
 
-![图 6  数据规模扫描：左为两模型准确率（5 种子 mean±std），右为优势 Δ(f) 随规模变化，虚线为全量基线](../results/figures/fig5_data_scale.png)
+![图 6  数据规模扫描：左为两模型准确率（5 种子 mean±std），右为优势 Δ(f) 随规模变化，虚线为全量基线](../../results/figures/fig5_data_scale.png)
 
 三点观察，按证据强度排序：
 
