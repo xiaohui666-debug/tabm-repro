@@ -13,7 +13,7 @@
 [california] seed=12 rmse=0.429667 time=26.6s best_iter=3920
 [california] seed=13 rmse=0.428821 time=26.9s best_iter=3994
 [california] seed=14 rmse=0.429884 time=26.1s best_iter=3947
-[california] mean=-0.429420 ± 0.001219 -> D:\作业\数据挖掘\repro\results\raw\catboost__california.json
+[california] mean=-0.429420 ± 0.001219 -> results/raw/catboost__california.json
 [churn] seed=0 accuracy=0.860500 time=17.5s best_iter=121
 [churn] seed=1 accuracy=0.859000 time=17.4s best_iter=111
 [churn] seed=2 accuracy=0.856500 time=16.7s best_iter=87
@@ -29,4 +29,4 @@
 [churn] seed=12 accuracy=0.859000 time=13.9s best_iter=118
 [churn] seed=13 accuracy=0.860500 time=33.0s best_iter=128
 [churn] seed=14 accuracy=0.854500 time=11.8s best_iter=74
-[churn] mean=0.858167 ± 0.001718 -> D:\作业\数据挖掘\repro\results\raw\catboost__churn.json
+[churn] mean=0.858167 ± 0.001718 -> results/raw/catboost__churn.json

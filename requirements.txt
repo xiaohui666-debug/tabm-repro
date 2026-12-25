@@ -4,8 +4,10 @@
 #       原始文件见 logs/env-freeze-2026-12-13.txt（65 个包，逐项与官方
 #       paper/environment.yaml 对齐，见 docs/environment.md 第二节版本对照表）。
 #
-# 用途：指导书 §9.1 要求的"环境文件"，保证任一人在干净环境上按本文件重建后，
-#       可复跑本仓库全部实验（torch 为 CPU 版，见下方说明）。
+# 定位：正式实验结果的权威冻结环境（对应报告表 2）。需要精确复现正式实验时，
+#       在干净环境按本文件安装；torch 为 CPU 版，见下方说明。
+#       仅做开发、单元测试与冒烟可用 pyproject.toml 的可编辑安装，但会解析到较新的
+#       兼容依赖，不保证与正式实验环境逐包相同。
 #
 # 安装（Windows，CPU-only）：
 #   pip install torch==2.5.1 --index-url https://download.pytorch.org/whl/cpu

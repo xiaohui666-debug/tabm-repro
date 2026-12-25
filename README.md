@@ -30,7 +30,11 @@ TabM（ICLR 2025）的课程复现工程。目标不是"跑出一个数"，而�
 从而产生差异；推理时不切分样本，一次批量调用完成 k 路前向（计算量约 k 倍），再取 k 路预测的均值。
 ![方法流程图](results/figures/fig0_pipeline.png)
 
-## 五分钟上手
+## 五分钟上手（快速安装：开发、测试与冒烟）
+
+> 本节的可编辑安装按 `pyproject.toml` 的版本范围解析依赖，适合快速跑通代码；全新环境可能得到较新的
+> 兼容版本，不等同于正式实验的逐包冻结环境。需要精确复现报告表2及正式实验结果时，请按
+> [`REPRODUCTION.md`](REPRODUCTION.md) §1 使用 `requirements.txt`。
 
 ```bash
 # 1. 建环境（CPU 版 torch；train 组含上游冒烟所需依赖）
@@ -108,7 +112,7 @@ python scripts/e1_data_check.py \
   曲线见 `results/figures/fig4_k_sweep.png`，详表见最终 Word 报告 §5.1 表 11 与图 4。
 - **次级指标**（指导书 §5.3，独立复算，见报告 §4.6）：`california` R² MLP 0.8135 / TabM 0.8505 /
   CatBoost 0.8586（TabM≫MLP，CatBoost 最高）；`churn` ROC-AUC MLP 0.8486 / TabM 0.8594 /
-  CatBoost 0.8596，Macro-F1 TabM 0.7407 vs MLP 0.7289、CatBoost 0.7284；但三模型正类召回仅
+  CatBoost 0.8596，Macro-F1 TabM 0.7407 vs MLP 0.7289、CatBoost 0.7283；但三模型正类召回仅
   0.41–0.45（正类占 20.4%），Accuracy 0.86 主要来自多数类，误差集中在高目标四分位。
   数值见 `results/raw/secondary_metrics__*.json`。
 - **与 CatBoost 的关系**：`california` TabM 输给 CatBoost（0.4414 vs 0.4294）、`churn` 略胜
@@ -127,11 +131,11 @@ python scripts/e1_data_check.py \
 | `tests/` | 单元测试（合成数据，CI 依赖；51 个测试函数，参数化展开后 `pytest` 收集 53 个用例） |
 | `configs/` | 各阶段正式实验的完整参数，由 `scripts/export_configs.py` 生成，见 `configs/README.md` |
 | `scripts/` | `fetch_upstream.py` 取上游、`e1_data_check.py` 数据核验、`export_configs.py` 导出配置、`run_eval.py` 批量跑种子、`run_catboost.py` CatBoost 基线、`run_secondary_metrics.py` 次级指标独立复算、`run_tuning.py` 调参缩减验证、`run_inference_time.py` 推理/端到端计时、`make_ensemble.py` 显式集成、`sample_subsets.py` / `run_data_scale.py` / `analyze_data_scale.py` E5 数据规模、`make_figures.py` 出图 |
-| `requirements.txt` | 依赖锁定快照（65 个包，本机实测导出，torch 为 CPU 版）；默认用 `pip install -e ".[dev,train,baseline,figures]"` 安装，逐包复现时按文件头注释安装 |
+| `requirements.txt` | **正式实验精确复现的权威锁定快照**（65 个包，对应报告表2，NumPy 1.26.3，torch 为 CPU 版）。精确复现按文件头注释安装；仅做开发、测试与冒烟时，可用 `pip install -e ".[dev,train]"` 快速安装较新的兼容依赖 |
 | `data/` | **仅**数据说明与校验信息，不含数据本体 |
 | `results/raw/` | 原始指标表与日志（小文本可入库，checkpoint 与预测不入库）；文件含义与已作废记录见 `results/raw/README.md` |
 | `results/figures/` | 图 2–图 6 由 `make_figures.py` 生成；脚本版方法流程图 `fig0_pipeline.png` 由 `make_flowchart.py` 生成；Word 报告图 1 为作者自绘，源图存为 `fig0_pipeline_handdrawn.png`。均不手改 |
-| `docs/` | `environment.md` 环境清单、`differences.md` 差异表、`paper-card.md` 事实卡、`report.md` 报告工作稿、`experiment-matrix.md` 实验矩阵、`self-check.md` 提交自查表、`e5_data_scale_design.md` E5 设计、`clean-env-check.md` 干净环境复跑记录、`references-check.md` 参考文献核查、`qa.md` 答辩问答提纲 |
+| `docs/` | `environment.md` 环境清单、`differences.md` 差异表、`paper-card.md` 事实卡、`archive/report_v1.4.1_work_draft.md` 历史报告工作稿（非终稿）、`experiment-matrix.md` 实验矩阵、`self-check.md` 提交自查表、`e5_data_scale_design.md` E5 设计、`clean-env-check.md` 干净环境复跑记录、`references-check.md` 参考文献核查、`qa.md` 答辩问答提纲 |
 | `third_party/` | 上游代码说明（代码本体按需拉取，含 `UPSTREAM.md`） |
 
 ## 文档索引
@@ -140,9 +144,9 @@ python scripts/e1_data_check.py \
 |---|---|
 | 从零复现一遍（含全部命令与耗时） | [`REPRODUCTION.md`](REPRODUCTION.md) |
 | 环境版本、数据哈希、冒烟记录 | [`docs/environment.md`](docs/environment.md) |
-| 与论文的 21 条差异及影响 | [`docs/differences.md`](docs/differences.md) |
+| 与论文、官方实现的 22 条差异及影响 | [`docs/differences.md`](docs/differences.md) |
 | 论文事实卡、方法流程图、主张—证据映射 | [`docs/paper-card.md`](docs/paper-card.md) |
-| 报告正文工作稿 | [`docs/report.md`](docs/report.md) |
+| 历史归档：报告工作稿（非终稿） | [`docs/archive/report_v1.4.1_work_draft.md`](docs/archive/report_v1.4.1_work_draft.md) |
 | 数据卡（来源/许可/规模/划分/预处理/质量检查）、哈希与划分口径 | [`data/README.md`](data/README.md) |
 | 代码/数据/AI 使用声明 | [`DECLARATION.md`](DECLARATION.md) |
 
@@ -150,7 +154,7 @@ python scripts/e1_data_check.py \
 
 | 阶段 | 内容 | 状态 |
 |---|---|---|
-| G1 | 论文选题审批 | 审批表已备，待签字 |
+| G1 | 论文选题审批 | **已完成**：审批表内教师意见为同意 |
 | G2 | 环境贯通 + 冒烟 | **已完成**：CPU 23.8 s 跑通全链路 |
 | E1 | 数据与指标核验 | **已完成**：划分/泄漏/预处理/口径四项核验通过 |
 | E2 | 基线（MLP / MLP×5 集成 / CatBoost） | **已完成**：MLP 15 种子；MLP×5 复用预测平均；CatBoost 照搬 `tabular-dl-tabr` 配置 15 种子，逐种子与官方一致（差 ≤2.6e-9） |
@@ -204,7 +208,7 @@ score = −RMSE，故 test RMSE ≈ 0.548。
 | 选题与合规决策 | 邓晓慧 | 选定 TabM 复现、确定对标口径（Table 18 "Single model" 列）、审批表填写与送签 | issue [#6](https://github.com/xiaohui666-debug/tabm-repro/issues/6)–[#9](https://github.com/xiaohui666-debug/tabm-repro/issues/9)、[`docs/paper-card.md`](docs/paper-card.md) |
 | 环境贯通与数据核验 | 邓晓慧（AI 助手协助编码，见 [`DECLARATION.md`](DECLARATION.md) §四） | Windows + CPU 依赖适配、冒烟、E1 四项核验 | issue [#6](https://github.com/xiaohui666-debug/tabm-repro/issues/6) / [#7](https://github.com/xiaohui666-debug/tabm-repro/issues/7)，PR [#1](https://github.com/xiaohui666-debug/tabm-repro/pull/1) / [#2](https://github.com/xiaohui666-debug/tabm-repro/pull/2) / [#4](https://github.com/xiaohui666-debug/tabm-repro/pull/4) |
 | 实验编排与执行 | 邓晓慧（同上） | 15 种子主结果、k 消融、MLP / MLP×5 / CatBoost 基线、计时批次 | issue [#8](https://github.com/xiaohui666-debug/tabm-repro/issues/8) / [#10](https://github.com/xiaohui666-debug/tabm-repro/issues/10) / [#11](https://github.com/xiaohui666-debug/tabm-repro/issues/11)，PR [#3](https://github.com/xiaohui666-debug/tabm-repro/pull/3) / [#16](https://github.com/xiaohui666-debug/tabm-repro/pull/16) / [#17](https://github.com/xiaohui666-debug/tabm-repro/pull/17)，[`results/raw/`](results/raw/) |
-| 结果分析与文档 | 邓晓慧（WorkBuddy 与 OpenAI Codex 辅助起草、审查和修订；作者负责核对与定稿） | 配对检验、差异诊断、最终 Word 报告与仓库文档 | issue [#9](https://github.com/xiaohui666-debug/tabm-repro/issues/9) / [#12](https://github.com/xiaohui666-debug/tabm-repro/issues/12) / [#13](https://github.com/xiaohui666-debug/tabm-repro/issues/13)，PR [#5](https://github.com/xiaohui666-debug/tabm-repro/pull/5)，[`docs/report.md`](docs/report.md) |
+| 结果分析与文档 | 邓晓慧（WorkBuddy 与 OpenAI Codex 辅助起草、审查和修订；作者负责核对与定稿） | 配对检验、差异诊断、最终 Word 报告与仓库文档 | issue [#9](https://github.com/xiaohui666-debug/tabm-repro/issues/9) / [#12](https://github.com/xiaohui666-debug/tabm-repro/issues/12) / [#13](https://github.com/xiaohui666-debug/tabm-repro/issues/13)，PR [#5](https://github.com/xiaohui666-debug/tabm-repro/pull/5)，[`docs/archive/report_v1.4.1_work_draft.md`](docs/archive/report_v1.4.1_work_draft.md) |
 | 合并与版本冻结 | 邓晓慧 | 审阅并合并 PR、处理 CI、打标签 | issue [#14](https://github.com/xiaohui666-debug/tabm-repro/issues/14)，标签 `v1.0.0`–`v1.5.1`（实验结果冻结于 `v1.4.1`，最终交付文档与图件为 `v1.5.1`，见 [`DECLARATION.md`](DECLARATION.md) §七），CI `quality (3.10)` / `quality (3.11)` |
 
 协作流程（规范 §12.7.3）：**先建 issue**（目标、验收条件、负责人）→ 从最新 `main` 拉分支 →
