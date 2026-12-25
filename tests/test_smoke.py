@@ -16,7 +16,7 @@ torch 是重依赖（仅在 ``[train]`` 组，CI 的默认 job 不装），因�
 
 from __future__ import annotations
 
-import sys
+import importlib.util
 from pathlib import Path
 
 import numpy as np
@@ -30,13 +30,23 @@ import torch.nn as nn  # noqa: E402
 
 from tabm_repro.metrics import accuracy, rmse  # noqa: E402
 
-# 上游自包含参考实现，路径相对仓库根。只读、不 import 其训练管线。
+# 上游自包含参考实现，按文件路径加载（不改 sys.path、不要求安装成包）。
 # 上游代码不入库（靠 scripts/fetch_upstream.py 拉取），CI 的 smoke job
-# 会先拉取；若上游缺失（如本地未拉取），则跳过而非报错，保证测试套件稳健。
-_UPSTREAM = Path(__file__).resolve().parents[1] / "third_party" / "tabm"
-sys.path.insert(0, str(_UPSTREAM))
-pytest.importorskip("tabm")
-import tabm  # noqa: E402
+# 会先拉取；若上游缺失或依赖不全，则跳过而非报错，保证测试套件稳健。
+_TABM_PATH = Path(__file__).resolve().parents[1] / "third_party" / "tabm" / "tabm.py"
+if not _TABM_PATH.is_file():
+    pytest.skip(
+        f"未找到上游 {_TABM_PATH}，先运行 python scripts/fetch_upstream.py",
+        allow_module_level=True,
+    )
+_SPEC = importlib.util.spec_from_file_location("_upstream_tabm", _TABM_PATH)
+if _SPEC is None or _SPEC.loader is None:
+    pytest.skip(f"无法按文件路径加载上游 {_TABM_PATH}", allow_module_level=True)
+tabm = importlib.util.module_from_spec(_SPEC)
+try:
+    _SPEC.loader.exec_module(tabm)
+except ModuleNotFoundError as exc:
+    pytest.skip(f"上游 tabm.py 依赖缺失：{exc}", allow_module_level=True)
 
 
 def _make_synthetic_data(n: int, seed: int) -> tuple[torch.Tensor, torch.Tensor]:
