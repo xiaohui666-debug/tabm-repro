@@ -36,7 +36,9 @@
 
 完整依赖快照见 `logs/env-freeze-2026-12-13.txt`（65 个包）；该快照已整理为
 可安装的锁定文件 [`requirements.txt`](../requirements.txt)（torch 为 CPU 版，
-CatBoost 为独立基线环境，见文件头注释），供逐包复现。
+CatBoost 为独立基线环境，见文件头注释），是正式实验与报告表2的权威冻结入口。
+`pyproject.toml` 的可编辑安装属于快速安装路线，会在声明范围内解析到较新的兼容版本，
+只用于开发、测试和冒烟。
 
 ## 三、代码版本
 
