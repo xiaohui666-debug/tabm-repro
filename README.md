@@ -190,6 +190,10 @@ score = −RMSE，故 test RMSE ≈ 0.548。
 - **上游代码依赖**：训练核心逻辑来自上游 `third_party/tabm`（按需拉取、不入库），
   本仓库 `src/tabm_repro` 是"复现胶水层"（配置解析、指标独立实现、实验编排），并非完整重写训练实现。
   这与规范默认的纯 `src/` 布局不同，原因是为忠实复现论文核心、避免引入二次实现误差。
+- **导入路径**：`src/tabm_repro`、`tests/` 与各脚本的项目内导入均靠可编辑安装，不修改
+  `sys.path`。仅 `make_ensemble.py`、`run_inference_time.py` 两处，为导入不入库、未安装的
+  上游 `third_party/tabm/paper` 的 `lib` 包，在脚本运行时把该目录加入 `sys.path`；冒烟测试
+  改为按文件路径加载上游 `tabm.py`，不再修改 `sys.path`。
 - **推理/端到端耗时**：最终 Word 报告 §5.4 已补充推理与端到端计时（`scripts/run_inference_time.py`，表 14），
   与训练耗时（表 13）均在同一 CPU 亲和性掩码下测量；推理为 seed 0 检查点的重复测量中位数，训练耗时受控子批仅含 2 个种子，不能解释为 15 个种子的精确平均。
 
