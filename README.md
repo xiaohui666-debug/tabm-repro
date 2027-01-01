@@ -33,7 +33,7 @@ TabM（ICLR 2025）的课程复现工程。目标不是"跑出一个数"，而�
 ## 五分钟上手（快速安装：开发、测试与冒烟）
 
 > 本节的可编辑安装按 `pyproject.toml` 的版本范围解析依赖，适合快速跑通代码；全新环境可能得到较新的
-> 兼容版本，不等同于正式实验的逐包冻结环境。需要精确复现报告表2及正式实验结果时，请按
+> 兼容版本，不等同于正式实验的逐包冻结环境。需要精确复现报告表C1及正式实验结果时，请按
 > [`REPRODUCTION.md`](REPRODUCTION.md) §1 使用 `requirements.txt`。
 
 ```bash
@@ -109,7 +109,7 @@ python scripts/e1_data_check.py \
 - **k 消融**（k=1/8/32 各 15 种子）：`california` → 0.49203 / 0.45784 / 0.44145
   （两段均 15/15 逐种子单调改善）；`churn` → 0.85350 / 0.86020 / 0.86133
   （k=1→8 15/15 改善；k=8→32 均值仅 +0.0011，8/15 改善、4 平、3 降，已饱和）。
-  曲线见 `results/figures/fig4_k_sweep.png`，详表见最终 Word 报告 §5.1 表 11 与图 4。
+  曲线见 `results/figures/fig4_k_sweep.png`，详表见最终 Word 报告 §5.1 表 7 与图 4。
 - **次级指标**（指导书 §5.3，独立复算，见报告 §4.6）：`california` R² MLP 0.8135 / TabM 0.8505 /
   CatBoost 0.8586（TabM≫MLP，CatBoost 最高）；`churn` ROC-AUC MLP 0.8486 / TabM 0.8594 /
   CatBoost 0.8596，Macro-F1 TabM 0.7407 vs MLP 0.7289、CatBoost 0.7283；但三模型正类召回仅
@@ -131,7 +131,7 @@ python scripts/e1_data_check.py \
 | `tests/` | 单元测试（合成数据，CI 依赖；51 个测试函数，参数化展开后 `pytest` 收集 53 个用例） |
 | `configs/` | 各阶段正式实验的完整参数，由 `scripts/export_configs.py` 生成，见 `configs/README.md` |
 | `scripts/` | `fetch_upstream.py` 取上游、`e1_data_check.py` 数据核验、`export_configs.py` 导出配置、`run_eval.py` 批量跑种子、`run_catboost.py` CatBoost 基线、`run_secondary_metrics.py` 次级指标独立复算、`run_tuning.py` 调参缩减验证、`run_inference_time.py` 推理/端到端计时、`make_ensemble.py` 显式集成、`sample_subsets.py` / `run_data_scale.py` / `analyze_data_scale.py` E5 数据规模、`make_figures.py` 出图 |
-| `requirements.txt` | **正式实验精确复现的权威锁定快照**（65 个包，对应报告表2，NumPy 1.26.3，torch 为 CPU 版）。精确复现按文件头注释安装；仅做开发、测试与冒烟时，可用 `pip install -e ".[dev,train]"` 快速安装较新的兼容依赖 |
+| `requirements.txt` | **正式实验精确复现的权威锁定快照**（65 个包，对应报告表C1，NumPy 1.26.3，torch 为 CPU 版）。精确复现按文件头注释安装；仅做开发、测试与冒烟时，可用 `pip install -e ".[dev,train]"` 快速安装较新的兼容依赖 |
 | `data/` | **仅**数据说明与校验信息，不含数据本体 |
 | `results/raw/` | 原始指标表与日志（小文本可入库，checkpoint 与预测不入库）；文件含义与已作废记录见 `results/raw/README.md` |
 | `results/figures/` | 图 2–图 6 由 `make_figures.py` 生成；脚本版方法流程图 `fig0_pipeline.png` 由 `make_flowchart.py` 生成；Word 报告图 1 为作者自绘，源图存为 `fig0_pipeline_handdrawn.png`。均不手改 |
@@ -194,8 +194,8 @@ score = −RMSE，故 test RMSE ≈ 0.548。
   `sys.path`。仅 `make_ensemble.py`、`run_inference_time.py` 两处，为导入不入库、未安装的
   上游 `third_party/tabm/paper` 的 `lib` 包，在脚本运行时把该目录加入 `sys.path`；冒烟测试
   改为按文件路径加载上游 `tabm.py`，不再修改 `sys.path`。
-- **推理/端到端耗时**：最终 Word 报告 §5.4 已补充推理与端到端计时（`scripts/run_inference_time.py`，表 14），
-  与训练耗时（表 13）均在同一 CPU 亲和性掩码下测量；推理为 seed 0 检查点的重复测量中位数，训练耗时受控子批仅含 2 个种子，不能解释为 15 个种子的精确平均。
+- **推理/端到端耗时**：最终 Word 报告 §5.4 已补充推理与端到端计时（`scripts/run_inference_time.py`，表 10），
+  与训练耗时（表 9）均在同一 CPU 亲和性掩码下测量；推理为 seed 0 检查点的重复测量中位数，训练耗时受控子批仅含 2 个种子，不能解释为 15 个种子的精确平均。
 
 ### 规范未采用的"建议"（SHOULD）条款说明
 
@@ -223,7 +223,7 @@ score = −RMSE，故 test RMSE ≈ 0.548。
 | 环境贯通与数据核验 | 邓晓慧（AI 助手协助编码，见 [`DECLARATION.md`](DECLARATION.md) §四） | Windows + CPU 依赖适配、冒烟、E1 四项核验 | issue [#6](https://github.com/xiaohui666-debug/tabm-repro/issues/6) / [#7](https://github.com/xiaohui666-debug/tabm-repro/issues/7)，PR [#1](https://github.com/xiaohui666-debug/tabm-repro/pull/1) / [#2](https://github.com/xiaohui666-debug/tabm-repro/pull/2) / [#4](https://github.com/xiaohui666-debug/tabm-repro/pull/4) |
 | 实验编排与执行 | 邓晓慧（同上） | 15 种子主结果、k 消融、MLP / MLP×5 / CatBoost 基线、计时批次 | issue [#8](https://github.com/xiaohui666-debug/tabm-repro/issues/8) / [#10](https://github.com/xiaohui666-debug/tabm-repro/issues/10) / [#11](https://github.com/xiaohui666-debug/tabm-repro/issues/11)，PR [#3](https://github.com/xiaohui666-debug/tabm-repro/pull/3) / [#16](https://github.com/xiaohui666-debug/tabm-repro/pull/16) / [#17](https://github.com/xiaohui666-debug/tabm-repro/pull/17)，[`results/raw/`](results/raw/) |
 | 结果分析与文档 | 邓晓慧（WorkBuddy 与 OpenAI Codex 辅助起草、审查和修订；作者负责核对与定稿） | 配对检验、差异诊断、最终 Word 报告与仓库文档 | issue [#9](https://github.com/xiaohui666-debug/tabm-repro/issues/9) / [#12](https://github.com/xiaohui666-debug/tabm-repro/issues/12) / [#13](https://github.com/xiaohui666-debug/tabm-repro/issues/13)，PR [#5](https://github.com/xiaohui666-debug/tabm-repro/pull/5)，[`docs/archive/report_v1.4.1_work_draft.md`](docs/archive/report_v1.4.1_work_draft.md) |
-| 合并与版本冻结 | 邓晓慧 | 审阅并合并 PR、处理 CI、打标签 | issue [#14](https://github.com/xiaohui666-debug/tabm-repro/issues/14)，标签 `v1.0.0`–`v1.5.1`（实验结果冻结于 `v1.4.1`，最终交付文档与图件为 `v1.5.1`，见 [`DECLARATION.md`](DECLARATION.md) §七），CI `quality (3.10)` / `quality (3.11)` |
+| 合并与版本冻结 | 邓晓慧 | 审阅并合并 PR、处理 CI、打标签 | issue [#14](https://github.com/xiaohui666-debug/tabm-repro/issues/14)，标签 `v1.0.0`–`v1.5.2`（实验结果冻结于 `v1.4.1`，最终交付文档与图件为 `v1.5.2`，见 [`DECLARATION.md`](DECLARATION.md) §七），CI `quality (3.10)` / `quality (3.11)` |
 
 协作流程（规范 §12.7.3）：**先建 issue**（目标、验收条件、负责人）→ 从最新 `main` 拉分支 →
 小步提交 → PR 正文关联 issue（`Closes #NN`）→ 合并后打标签冻结交付版本。工作项与证据的对应：

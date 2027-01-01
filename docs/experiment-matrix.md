@@ -55,12 +55,12 @@
 | 图 4 | k 敏感性 | `fig4_k_sweep.png` |
 | 图 5 | 成本 | `fig3_cost.png` |
 | 图 6 | E5 数据规模 | `fig5_data_scale.png` |
-| 表 6 / 表 8 | 主结果、CatBoost 同种子配对 | `results/raw/*.json` |
-| 表 9 / 表 10 | 补充指标、混淆矩阵 | `secondary_metrics__*.json` |
-| 表 11 / 表 12 | k 消融、显式集成 | `tabm__*__k*.json`、`tabm_ensemble__*.json` |
-| 表 13 / 表 14 | 参数与训练耗时、推理与端到端耗时 | `*__timing.json`、`inference_time__*.json` |
-| 表 15 | 调参缩减验证 | `e4_churn_tuning20.json` |
-| 表 16 | E5 数据规模 | `data_scale__churn.json` |
+| 表 3 / 表 5 | 主结果、CatBoost 同种子配对 | `results/raw/*.json` |
+| 表 6 / 表 C4 | 混淆矩阵、补充指标（附录 C） | `secondary_metrics__*.json` |
+| 表 7 / 表 8 | k 消融、显式集成 | `tabm__*__k*.json`、`tabm_ensemble__*.json` |
+| 表 9 / 表 10 | 参数与训练耗时、推理与端到端耗时 | `*__timing.json`、`inference_time__*.json` |
+| 表 C5（附录 C） | 调参缩减验证 | `e4_churn_tuning20.json` |
+| 表 C6（附录 C） | E5 数据规模 | `data_scale__churn.json` |
 
 ## 五、已知缺口
 
